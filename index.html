@@ -310,6 +310,8 @@ textarea:focus{border-color:var(--accent);outline:none}
 "use strict";
 const EK="Demirbaş - ek aidat",N=63, KEY="asiyan-demo-v5", ADMIN={u:"yonetim",p:"yonetim2026"};
 const DEMO_USERS={7:["ayse.kaya@gmail.com","asiyan07"],23:["mehmet.demir@gmail.com","asiyan23"],51:["selin.oz@gmail.com","asiyan51"]};
+const TUR_AD={aidat:"Aidat + ısınma",aidatS:"Sadece aidat",isinma:"Sadece ısınma",ek:EK},TUR_OD={aidat:"Aidat + ısınma",aidatS:"Aidat",isinma:"Isınma",ek:EK};
+const turOpts=sel=>Object.entries(TUR_AD).map(([k,l])=>`<option value="${k}"${k===sel?" selected":""}>${l}</option>`).join("");
 const KALEM=["Aidat","Isınma","Sıcak su","Soğuk su","Elektrik (ortak)","Asansör bakım","Temizlik","Demirbaş","Fatura","Gecikme faizi","Ödeme"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -385,7 +387,7 @@ save();
 const baseUrl=()=>location.href.split("#")[0];
 const inviteUrl=n=>baseUrl()+"#davet-"+pad(n)+"-"+S.users[n].invite;
 function rowTur(x){return x.k===EK||x.tur==="ek"?"ek":"aidat"}
-function balanceBy(n,tur){const v=(S.rows[n]||[]).filter(x=>rowTur(x)===tur).reduce((s,x)=>s+(+x.t||0)-(+x.o||0),0);return Math.round(v*100)/100+0}
+function balanceBy(n,tur){tur=tur==="ek"?"ek":"aidat";const v=(S.rows[n]||[]).filter(x=>rowTur(x)===tur).reduce((s,x)=>s+(+x.t||0)-(+x.o||0),0);return Math.round(v*100)/100+0}
 function balance(n){const r=S.rows[n]||[];const v=r.reduce((s,x)=>s+(+x.t||0)-(+x.o||0),0);return Math.round(v*100)/100+0}
 
 /* ---------- Görünümler ---------- */
@@ -468,7 +470,7 @@ function ownerHome(n){
   </div>
   ${installCard()}${payCard(n)}${duyuruCard()}
   <div class="cols">
-    <div class="card"><div class="cardhead"><h3>Son hareketler</h3><button class="linkbtn" data-go="aidat">Tümü</button></div><div class="list">${recent.map(x=>`<div class="li"><div><div class="t">${esc(x.k==="Ödeme"?(x.tur==="ek"?EK+" ödemesi":"Aidat ödemesi"):x.k)}</div><div class="hint">${dd(x.d)} · ${esc(x.a)}</div></div><div class="amt ${+x.o?"plus":""}">${+x.o?"+"+tl(x.o):tl(x.t)}</div></div>`).join("")||'<p class="hint">Henüz hareket yok.</p>'}</div></div>
+    <div class="card"><div class="cardhead"><h3>Son hareketler</h3><button class="linkbtn" data-go="aidat">Tümü</button></div><div class="list">${recent.map(x=>`<div class="li"><div><div class="t">${esc(x.k==="Ödeme"?(TUR_OD[x.tur]||"Aidat")+" ödemesi":x.k)}</div><div class="hint">${dd(x.d)} · ${esc(x.a)}</div></div><div class="amt ${+x.o?"plus":""}">${+x.o?"+"+tl(x.o):tl(x.t)}</div></div>`).join("")||'<p class="hint">Henüz hareket yok.</p>'}</div></div>
     <div class="card"><div class="cardhead"><h3>Son belgeler</h3><button class="linkbtn" data-go="belge">Tümü</button></div><div class="list">${docs.map(x=>`<div class="li"><div><span class="pill tag">${esc(x.tur)}</span><div class="t" style="margin-top:4px">${esc(x.b)}</div><div class="hint">${dd(x.d)}${x.f?" · "+esc(x.f):""} · <button class="linkbtn" style="font-size:13px" data-doc="view" data-id="${x.id}">Görüntüle</button></div></div><div class="amt">${x.t!=null&&x.t!==""?tl(x.t):""}</div></div>`).join("")||'<p class="hint">Henüz belge yok.</p>'}</div></div>
   </div>`;
 }
@@ -551,7 +553,7 @@ function renderAdmin(){
       <div class="row"><button class="primary sm" type="button" id="aYaz"></button><span class="hint" id="aDurum"></span></div>
       <h3 style="margin-top:8px">Ödeme kaydet</h3>
       <div class="grid2"><div><label for="pn">Daire no</label><input type="number" id="pn" min="1" max="63" placeholder="ör. 23"></div>
-        <div><label for="ptur">Ödeme türü</label><select id="ptur"><option value="aidat">Aidat</option><option value="ek">${EK}</option></select></div>
+        <div><label for="ptur">Ödeme türü</label><select id="ptur">${turOpts("aidat")}</select></div>
         <div><label for="pt">Tutar</label><input type="text" id="pt" inputmode="decimal" value="${S.aidat.toLocaleString("tr-TR")}"></div>
         <div><label for="pd">Tarih</label><input type="text" id="pd" value="${today()}"></div></div>
       <div class="row"><button class="ghost sm" type="button" id="pKaydet">Ödemeyi kaydet</button><span class="hint" id="pMsg"></span></div>
@@ -582,7 +584,7 @@ function renderAdmin(){
       for(let n=1;n<=N;n++)S.rows[n].push({d:p+"-01",k,a:ac||(ayAd(p)+(tur==="ek"?" ek aidatı":" aidatı")),t,o:0});save();renderAdmin();toast(`${ayAd(p)} ${k.toLocaleLowerCase("tr-TR")} 63 daireye yazıldı`)};
     $("pKaydet").onclick=()=>{const n=parseNo($("pn").value),t=parseMoney($("pt").value),tur=$("ptur").value;
       if(!n||!(t>0)){$("pMsg").textContent="Daire no ve tutarı kontrol edin.";return}
-      S.rows[n].push({d:$("pd").value.trim()||today(),k:"Ödeme",tur,a:(tur==="ek"?EK:"Aidat")+" ödemesi",t:0,o:t});save();$("pMsg").textContent=`Daire ${n}: ${tl(t)} ${tur==="ek"?EK.toLocaleLowerCase("tr-TR"):"aidat"} ödemesi kaydedildi. Kalan ${tur==="ek"?EK.toLocaleLowerCase("tr-TR"):"aidat"} borcu ${tl(balanceBy(n,tur))}.`};
+      S.rows[n].push({d:$("pd").value.trim()||today(),k:"Ödeme",tur,a:(TUR_OD[tur]||"Aidat")+" ödemesi",t:0,o:t});save();$("pMsg").textContent=`Daire ${n}: ${tl(t)} ${tur==="ek"?EK.toLocaleLowerCase("tr-TR"):"aidat"} ödemesi kaydedildi. Kalan ${tur==="ek"?EK.toLocaleLowerCase("tr-TR"):"aidat"} borcu ${tl(balanceBy(n,tur))}.`};
 
     $("fM").onsubmit=async e=>{e.preventDefault();const msg=$("mMsg"),t=parseMoney($("gt").value),p=$("gp").value.trim();
       if(!(t>0)||!/^\d{4}-\d{2}$/.test(p)){msg.className="msg err";msg.textContent="Dönemi (YYYY-AA) ve tutarı kontrol edin.";msg.hidden=false;return}
@@ -741,7 +743,7 @@ function receiptHtml(n,x){const u=S.users[n];return `<div style="border:2px soli
   <tr><td style="padding:6px 0;color:#566275">Daire</td><td style="text-align:right"><b>${n}</b></td></tr>
   <tr><td style="padding:6px 0;color:#566275">Ödeyen</td><td style="text-align:right">${esc(u.ad||"—")}</td></tr>
   <tr><td style="padding:6px 0;color:#566275">Açıklama</td><td style="text-align:right">${esc(x.a||"")}</td></tr>
-  <tr><td style="padding:6px 0;color:#566275">Tür</td><td style="text-align:right">${x.tur==="ek"?EK:"Aidat + ısınma"}</td></tr>
+  <tr><td style="padding:6px 0;color:#566275">Tür</td><td style="text-align:right">${TUR_AD[x.tur]||"Aidat + ısınma"}</td></tr>
   <tr><td style="padding:10px 0;border-top:2px solid #0A2A66"><b>Tutar</b></td><td style="text-align:right;border-top:2px solid #0A2A66;font-size:20px"><b>${tl(x.o)}</b></td></tr></table>
   <p style="font-size:12px;color:#566275;margin:10px 0 0">Ödeme sonrası kalan bakiye portaldaki aidat dökümünde görünür.</p></div>`}
 function showReceipt(n,id){const x=(S.rows[n]||[]).find(r=>r.id===id);if(!x)return;
@@ -857,7 +859,7 @@ function bankMatch(gon,acik){
     if(t.every(w=>T.has(w)))full.push({n,how:(i?"kiracı":"sahip")+" adı",sure:true});else if(T.has(t[t.length-1]))sur.push({n,how:"sadece soyadı uyuyor ("+(i?"kiracı":"sahip")+")",sure:false})})}
   const uniq=a=>[...new Map(a.map(x=>[x.n,x])).values()];full=uniq(full);sur=uniq(sur);
   if(full.length===1)return full[0];if(!full.length&&sur.length===1)return sur[0];return{n:0,how:full.length+sur.length>1?"birden çok olası daire":"eşleşme bulunamadı",sure:false}}
-function payRow(n,x,batch,how){S.rows[n].push({id:rnd(6),d:x.d,k:"Ödeme",tur:x.tur,a:(x.tur==="ek"?EK:"Aidat + ısınma")+" ödemesi · banka ("+x.gon+")",t:0,o:x.t,bk:batch});}
+function payRow(n,x,batch,how){S.rows[n].push({id:rnd(6),d:x.d,k:"Ödeme",tur:x.tur,a:(TUR_OD[x.tur]||"Aidat + ısınma")+" ödemesi · banka ("+x.gon+")",t:0,o:x.t,bk:batch});}
 function bildirimDup(n,x){const b=S.bildirim.find(y=>y.status==="onay"&&!y.bankFp&&y.n===n&&Math.abs(y.t-x.t)<0.01&&Math.abs(new Date(y.d)-new Date(x.d))<=6*864e5);return b||null}
 let bankRes=null;
 function bankImport(raw,name){const{aoa,hi}=headerIdx(raw);if(hi<0){bankRes={err:"Başlık satırı bulunamadı."};return renderBank()}
@@ -869,7 +871,7 @@ function bankImport(raw,name){const{aoa,hi}=headerIdx(raw);if(hi<0){bankRes={err
     const base=fpOf(x,0).slice(0,-2);const k=seenK[base]=(seenK[base]||0)+1;const fp=fpOf(x,k);
     if(S.bankSeen[fp]){R.dup++;return}
     S.bankSeen[fp]=batch;if(t<0){R.out++;return}
-    x.tur=/demirba|ek aidat/i.test(x.acik)?"ek":"aidat";const m=bankMatch(x.gon,x.acik);
+    x.tur=/demirba|ek aidat/i.test(x.acik)?"ek":/ısınma|isinma|doğalgaz|dogalgaz/i.test(x.acik)&&!/aidat/i.test(x.acik)?"isinma":"aidat";const m=bankMatch(x.gon,x.acik);
     if(m.n&&m.sure){const bd=bildirimDup(m.n,x);if(bd){bd.bankFp=fp;R.bild++;return}payRow(m.n,x,batch);R.auto.push({...x,n:m.n,how:m.how});return}
     S.bankPending.push({id:rnd(8),fp,batch,...x,sug:m.n,how:m.how,status:"bekliyor"});R.pend++});
   if(R.auto.length+R.pend+R.bild+R.out)S.bankBatches.push({id:batch,name,at:new Date().toLocaleString("tr-TR"),auto:R.auto.length,pend:R.pend});else R.batch=null;
@@ -889,7 +891,7 @@ function renderBank(){const b=$("aBody"),P=S.bankPending.filter(x=>x.status===pe
   h+=`<div class="edit" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>Eşleşmeyen havaleler</h3>
     <div class="row" style="gap:6px">${[["bekliyor","Bekleyen"],["sonra","Daha sonra"],["yoksay","Daire değil"]].map(([k,l])=>`<button class="sm ${pendShow===k?"primary":"ghost"}" data-ps="${k}">${l} (${cnt(k)})</button>`).join("")}</div></div>
     ${P.length?`<div class="list">${P.map(x=>`<div class="li pend" style="flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:190px"><div class="t">${esc(x.gon||"—")} · <span class="plus" style="color:var(--ok)">${tl(x.t)}</span></div><div class="hint">${dd(x.d)} · ${esc(x.acik)}${x.sug?` · Öneri: Daire ${x.sug} (${esc(x.how)})`:` · ${esc(x.how)}`}</div></div>
-      <div class="talrow"><select data-pd="${x.id}">${daireOpt(x.sel||x.sug||0)}</select><select data-pt="${x.id}"><option value="aidat"${x.tur==="aidat"?" selected":""}>Aidat + ısınma</option><option value="ek"${x.tur==="ek"?" selected":""}>Ek aidat</option></select>
+      <div class="talrow"><select data-pd="${x.id}">${daireOpt(x.sel||x.sug||0)}</select><select data-pt="${x.id}">${turOpts(x.tur)}</select>
       <button class="primary sm" data-pok="${x.id}">Düş</button>${x.status!=="sonra"?`<button class="ghost sm" data-plater="${x.id}">Daha sonra</button>`:""}${x.status!=="yoksay"?`<button class="ghost sm" data-pign="${x.id}">Daire değil</button>`:`<button class="ghost sm" data-pback="${x.id}">Geri al</button>`}</div></div>`).join("")}</div>
       ${pendShow!=="yoksay"?`<div class="row" style="margin-top:10px"><button class="primary sm" id="pAll">Daire seçilenlerin hepsini düş</button><span class="hint">Seçtiğiniz gönderen bir sonraki dökümde otomatik tanınır.</span></div>`:""}`:`<p class="hint" style="margin:6px 0 0">${pendShow==="bekliyor"?"Bekleyen havale yok.":"Liste boş."}</p>`}</div>`;
   if(S.bankBatches.length)h+=`<details style="margin-top:14px"><summary>Yükleme geçmişi (${S.bankBatches.length})</summary><div class="list">${[...S.bankBatches].reverse().map(x=>`<div class="li"><div><div class="t">${esc(x.name)}</div><div class="hint">${esc(x.at)} · ${x.auto} otomatik, ${x.pend} eşleşmeyen</div></div><button class="ghost sm" data-undo="${x.id}">Geri al</button></div>`).join("")}</div></details>`;
@@ -978,11 +980,11 @@ function payCard(n){const ba=balanceBy(n,"aidat"),be=balanceBy(n,"ek"),bal=balan
     ${line("Alıcı",SITE_ALICI)}${line("IBAN",SITE_IBAN,"mono2")}${line("Açıklama (mutlaka yazın)",ack)}${bal>0.5?line("Ödenecek tutar",plainTL(bal)):""}
     <div class="msg info" style="margin-top:10px">Açıklamaya yukarıdaki metni yazın. Ödemeniz daire numaranızdan otomatik eşleşir, başka dairenin hesabına geçmez.</div>
     <button class="primary wide" style="margin-top:12px" data-payform="1">Ödeme yaptım, dekont gönder</button>
-    ${mine.length?`<div class="list" style="margin-top:8px">${mine.map(x=>`<div class="li"><div><div class="t">${tl(x.t)} · ${x.tur==="ek"?EK:"Aidat + ısınma"}</div><div class="hint">${dd(x.d)} tarihli bildirim${x.cevap?" · "+esc(x.cevap):""}</div></div>${ST_PILL[x.status]}</div>`).join("")}</div>`:""}</div>`}
+    ${mine.length?`<div class="list" style="margin-top:8px">${mine.map(x=>`<div class="li"><div><div class="t">${tl(x.t)} · ${TUR_AD[x.tur]||"Aidat + ısınma"}</div><div class="hint">${dd(x.d)} tarihli bildirim${x.cevap?" · "+esc(x.cevap):""}</div></div>${ST_PILL[x.status]}</div>`).join("")}</div>`:""}</div>`}
 function payForm(n){const bal=Math.max(balance(n),0);
   modal("Ödeme bildirimi · Daire "+n,`<form id="fPay" class="form"><div class="grid2"><div><label for="pyt">Tutar</label><input type="text" id="pyt" inputmode="decimal" value="${bal?plainTL(bal):""}"></div>
     <div><label for="pyd">Ödeme tarihi</label><input type="date" id="pyd" value="${today()}" style="width:100%;font:inherit;padding:9px 12px;border:1px solid #B9C3D0;border-radius:8px"></div>
-    <div><label for="pyr">Tür</label><select id="pyr"><option value="aidat">Aidat + ısınma</option><option value="ek">${EK}</option></select></div>
+    <div><label for="pyr">Tür</label><select id="pyr">${turOpts("aidat")}</select></div>
     <div><label for="pyf">Dekont (fotoğraf ya da PDF)</label><input type="file" id="pyf" accept="image/*,.pdf"></div></div>
     <div><label for="pyn">Not (isteğe bağlı)</label><input type="text" id="pyn" placeholder="ör. Eşimin hesabından gönderildi"></div>
     <div class="msg err" id="pyE" hidden></div><button class="primary" type="submit">Yönetime gönder</button>
@@ -1042,24 +1044,25 @@ function renderSms(){const b=$("aBody");const open=S.talep.filter(x=>x.status===
 
 /* ---------- Sakin ödeme bildirimleri (yönetim) ---------- */
 function bildirimHtml(){const P=S.bildirim.filter(x=>x.status==="bekliyor");if(!P.length)return"";
-  return `<div class="edit" style="margin-bottom:16px"><h3>Sakin ödeme bildirimleri (${P.length} bekliyor)</h3><div class="list">${P.map(x=>`<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><div class="t">Daire ${x.n} · ${tl(x.t)} · ${x.tur==="ek"?EK:"Aidat + ısınma"}</div><div class="hint">${esc(S.users[x.n].ad||"")} · ödeme ${dd(x.d)}${x.not?" · "+esc(x.not):""}</div></div>
+  return `<div class="edit" style="margin-bottom:16px"><h3>Sakin ödeme bildirimleri (${P.length} bekliyor)</h3><div class="list">${P.map(x=>`<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><div class="t">Daire ${x.n} · ${tl(x.t)} · ${TUR_AD[x.tur]||"Aidat + ısınma"}</div><div class="hint">${esc(S.users[x.n].ad||"")} · ödeme ${dd(x.d)}${x.not?" · "+esc(x.not):""}</div></div>
     <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost sm" data-bv="${x.id}">Dekont</button><button class="primary sm" data-bok="${x.id}">Onayla</button><button class="ghost sm" data-bno="${x.id}">Reddet</button></div></div>`).join("")}</div>
     <p class="hint" style="margin:6px 0 0">Onaylanan bildirim bakiyeden düşülür. Aynı havale sonra banka dökümünde gelirse otomatik olarak "zaten işlendi" diye atlanır.</p></div>`}
 function bindBildirim(b){b.querySelectorAll("[data-bv]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bv);viewFile(r.fid,"Dekont · Daire "+r.n)});
   b.querySelectorAll("[data-bok]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bok);r.status="onay";
-    S.rows[r.n].push({id:rnd(6),d:r.d,k:"Ödeme",tur:r.tur,a:(r.tur==="ek"?EK:"Aidat + ısınma")+" ödemesi · sakin bildirimi",t:0,o:r.t});save();updBadges();renderBank();toast("Daire "+r.n+" ödemesi onaylandı")});
+    S.rows[r.n].push({id:rnd(6),d:r.d,k:"Ödeme",tur:r.tur,a:(TUR_OD[r.tur]||"Aidat + ısınma")+" ödemesi · sakin bildirimi",t:0,o:r.t});save();updBadges();renderBank();toast("Daire "+r.n+" ödemesi onaylandı")});
   b.querySelectorAll("[data-bno]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bno);if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}r.status="red";r.cevap="Hesaba ulaşmadı, yönetimle görüşün";save();updBadges();renderBank()})}
 
 /* ---------- Hızlı ödeme (yönetim, telefon) ---------- */
 function quickPay(){modal("Hızlı ödeme kaydı",`<form id="fQp" class="form"><div class="grid2"><div><label for="qn">Daire no</label><input type="number" id="qn" min="1" max="63" inputmode="numeric" placeholder="ör. 23"></div>
-  <div><label for="qt">Tutar</label><input type="text" id="qt" inputmode="decimal"></div><div><label for="qr">Tür</label><select id="qr"><option value="aidat">Aidat + ısınma</option><option value="ek">${EK}</option></select></div>
+  <div><label for="qt">Tutar</label><input type="text" id="qt" inputmode="decimal"></div><div><label for="qr">Tür</label><select id="qr">${turOpts("aidat")}</select></div>
   <div><label for="qd">Tarih</label><input type="date" id="qd" value="${today()}" style="width:100%;font:inherit;padding:9px 12px;border:1px solid #B9C3D0;border-radius:8px"></div></div>
   <div class="hint" id="qi">Daire numarasını yazın.</div><button class="primary" type="submit">Kaydet</button></form>`);
-  const upd=()=>{const n=parseNo($("qn").value);if(!n){$("qi").textContent="Daire numarasını yazın.";return}const u=S.users[n],bb=balanceBy(n,$("qr").value);
-    $("qi").innerHTML=`<b>Daire ${n}</b> · ${esc(u.ad||"")} · ${$("qr").value==="ek"?"ek aidat":"aidat + ısınma"} borcu <b>${tl(bb)}</b>`;if(!$("qt").dataset.touched)$("qt").value=bb>0?plainTL(bb):""};
+  const upd=()=>{const n=parseNo($("qn").value);if(!n){$("qi").textContent="Daire numarasını yazın.";return}const u=S.users[n],v=$("qr").value,bb=balanceBy(n,v),d=dueFor(n,thisMonth()),cap=x=>Math.max(0,Math.min(x,bb));
+    const def=v==="aidatS"?cap(d.aidat||S.aidat):v==="isinma"?cap(d.isn):bb;
+    $("qi").innerHTML=`<b>Daire ${n}</b> · ${esc(u.ad||"")} · ${v==="ek"?"ek aidat":"aidat + ısınma"} borcu <b>${tl(bb)}</b>${v==="aidatS"?` · bu ayın aidatı ${tl(d.aidat)}`:v==="isinma"?` · bu ayın ısınması ${tl(d.isn)}`:""}`;if(!$("qt").dataset.touched)$("qt").value=def>0?plainTL(def):""};
   $("qn").oninput=upd;$("qr").onchange=upd;$("qt").oninput=()=>$("qt").dataset.touched="1";$("qn").focus();
   $("fQp").onsubmit=e=>{e.preventDefault();const n=parseNo($("qn").value),t=parseMoney($("qt").value),tur=$("qr").value;if(!n||!(t>0))return toast("Daire ve tutarı kontrol edin");
-    S.rows[n].push({id:rnd(6),d:$("qd").value||today(),k:"Ödeme",tur,a:(tur==="ek"?EK:"Aidat + ısınma")+" ödemesi",t:0,o:t});save();closeModal();renderAdmin();toast(`Daire ${n}: ${tl(t)} kaydedildi, kalan ${tl(balance(n))}`)}}
+    S.rows[n].push({id:rnd(6),d:$("qd").value||today(),k:"Ödeme",tur,a:(TUR_OD[tur]||"Aidat + ısınma")+" ödemesi",t:0,o:t});save();closeModal();renderAdmin();toast(`Daire ${n}: ${tl(t)} kaydedildi, kalan ${tl(balance(n))}`)}}
 $("fab").onclick=quickPay;
 
 /* ---------- Rozetler ---------- */
