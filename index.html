@@ -753,10 +753,12 @@ function showReceipt(n,id){const x=(S.rows[n]||[]).find(r=>r.id===id);if(!x)retu
 /* ---------- Dosya okuma yardımcıları ---------- */
 function parseCsvText(t){return t.split(/\r?\n/).map(l=>{const sep=l.includes(";")?";":l.includes("\t")?"\t":",";const out=[];let cur="",q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){out.push(cur);cur=""}else cur+=ch}out.push(cur);return out})}
 async function readAoa(f){const buf=await f.arrayBuffer();
-  if(/\.(csv|txt)$/i.test(f.name))return parseCsvText(new TextDecoder("utf-8").decode(buf));
+  if(/\.(csv|txt)$/i.test(f.name)){let t=new TextDecoder("utf-8").decode(buf);if(t.includes("\uFFFD"))try{t=new TextDecoder("windows-1254").decode(buf)}catch(e){}return parseCsvText(t.replace(/^\uFEFF/,""))}
   if(typeof XLSX==="undefined")throw new Error("Excel okuyucu yüklenemedi. CSV dosyası deneyin.");
   const wb=XLSX.read(buf,{type:"array",cellDates:true});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:""})}
-function headerIdx(aoa){aoa=aoa.filter(r=>r&&r.some(c=>String(c??"").trim()!==""));const hi=aoa.findIndex(r=>r.filter(c=>String(c??"").trim()).length>=2);return{aoa,hi}}
+function headerIdx(aoa,need){aoa=aoa.filter(r=>r&&r.some(c=>String(c??"").trim()!==""));let hi=-1;
+  if(need)hi=aoa.findIndex(r=>need.every(re=>r.some(c=>re.test(norm(c)))));
+  if(hi<0)hi=aoa.findIndex(r=>r.filter(c=>String(c??"").trim()).length>=3);if(hi<0)hi=aoa.findIndex(r=>r.filter(c=>String(c??"").trim()).length>=2);return{aoa,hi}}
 function findCol(head,re){return head.findIndex(h=>re.test(norm(h)))}
 const trLow=s=>String(s??"").toLocaleLowerCase("tr-TR");
 const toks=s=>trLow(s).replace(/[^a-zçğıöşü\s]/g," ").split(/\s+/).filter(w=>w.length>1);
@@ -811,9 +813,9 @@ function renderDaire(){
 }
 const LU_HEAD=["Daire","Ad Soyad","Telefon","E-posta","Kiracı","Kiracı Telefon","Devir Bakiye"];
 function luAoa(){const a=[LU_HEAD];for(let n=1;n<=N;n++){const u=S.users[n];a.push([n,u.ad||"",u.tel||"",u.email||"",u.kiraci||"",u.ktel||"",""])}return a}
-function luLoad(raw,name){const{aoa,hi}=headerIdx(raw);if(hi<0){listUp={err:"Başlık satırı bulunamadı."};return renderDaire()}
+function luLoad(raw,name){const{aoa,hi}=headerIdx(raw,[/daire|bağımsız|bagimsiz/]);if(hi<0){listUp={err:"Başlık satırı bulunamadı."};return renderDaire()}
   const head=aoa[hi].map(String),c={n:findCol(head,/daire|^no$|bağımsız/),ad:findCol(head,/^ad|sahip|isim|malik/),tel:findCol(head,/^tel|telefon|gsm|cep/),em:findCol(head,/posta|mail/),
-    kir:findCol(head,/^kirac[ıi]$|kiracı ad|kiraci ad/),ktel:findCol(head,/kirac[ıi].*tel/),dev:findCol(head,/devir|açılış|acilis|bakiye/)};
+    kir:findCol(head,/^kirac[ıi]$|kiracı ad|kiraci ad/),ktel:findCol(head,/kirac[ıi].*tel/),dev:findCol(head,/devir|açılış|acilis/)};
   if(c.n<0){listUp={err:"Daire sütunu bulunamadı. Başlıkta 'Daire' yazmalı."};return renderDaire()}
   listUp={name,c,rows:aoa.slice(hi+1)};renderDaire()}
 function luChanges(){const{c,rows}=listUp,out=[];rows.forEach(r=>{const n=parseNo(r[c.n]);if(!n)return;const u=S.users[n],set={};
@@ -862,12 +864,16 @@ function bankMatch(gon,acik){
 function payRow(n,x,batch,how){S.rows[n].push({id:rnd(6),d:x.d,k:"Ödeme",tur:x.tur,a:(TUR_OD[x.tur]||"Aidat + ısınma")+" ödemesi · banka ("+x.gon+")",t:0,o:x.t,bk:batch});}
 function bildirimDup(n,x){const b=S.bildirim.find(y=>y.status==="onay"&&!y.bankFp&&y.n===n&&Math.abs(y.t-x.t)<0.01&&Math.abs(new Date(y.d)-new Date(x.d))<=6*864e5);return b||null}
 let bankRes=null;
-function bankImport(raw,name){const{aoa,hi}=headerIdx(raw);if(hi<0){bankRes={err:"Başlık satırı bulunamadı."};return renderBank()}
-  const head=aoa[hi].map(String),c={d:findCol(head,/tarih/),a:findCol(head,/açıklama|aciklama|detay|işlem|islem/),g:findCol(head,/gönderen|gonderen|karşı|karsi|ad soyad|unvan/),t:findCol(head,/^tutar|alacak|gelen|miktar/),b:findCol(head,/bakiye/)};
-  if(c.t<0){bankRes={err:"Tutar sütunu bulunamadı. Başlıkta 'Tutar' yazmalı."};return renderBank()}
+function bankImport(raw,name){const{aoa,hi}=headerIdx(raw,[/tarih/,/tutar|alacak|borç|borc|miktar/]);if(hi<0){bankRes={err:"Başlık satırı bulunamadı."};return renderBank()}
+  const head=aoa[hi].map(String),c={d:findCol(head,/tarih/),a:findCol(head,/açıklama|aciklama|detay|işlem|islem/),g:findCol(head,/gönderen|gonderen|karşı|karsi|ad soyad|unvan/),t:findCol(head,/tutar|gelen|miktar/),al:findCol(head,/alacak/),bo:findCol(head,/^borç|^borc/),b:findCol(head,/bakiye/)};
+  if(c.t>=0&&c.t===c.b)c.t=-1;
+  if(c.t<0&&c.al<0){bankRes={err:"Dosyada Tarih ve Tutar (ya da Alacak) sütunlu tablo bulunamadı. Bankanın 'Hesap hareketleri' Excel ya da CSV dosyasını yükleyin. Bulunan başlıklar: "+head.filter(Boolean).join(", ")};return renderBank()}
   const batch=rnd(8),seenK={},R={name,batch,auto:[],pend:0,dup:0,out:0,bild:0};
-  aoa.slice(hi+1).forEach(r=>{const t=parseMoney(r[c.t]);if(isNaN(t)||!t)return;
-    const x={d:anyDate(c.d>=0?r[c.d]:""),gon:c.g>=0?String(r[c.g]??"").trim():"",acik:c.a>=0?String(r[c.a]??"").trim():"",t:Math.abs(t),bak:c.b>=0?String(r[c.b]??"").trim():""};
+  aoa.slice(hi+1).forEach(r=>{let t;if(c.t>=0)t=parseMoney(r[c.t]);else{const al=parseMoney(r[c.al]),bo=c.bo>=0?parseMoney(r[c.bo]):NaN;t=al>0?al:bo>0?-bo:NaN}
+    if(isNaN(t)||!t||(c.d>=0&&!/\d/.test(String(r[c.d]??""))))return;
+    const acik=c.a>=0?String(r[c.a]??"").trim():"";let gon=c.g>=0?String(r[c.g]??"").trim():"";
+    if(!gon&&acik)gon=acik.split(/\s+-\s+/)[0].replace(/^(fast|eft|havale|virman)\s*[:\-]?\s*/i,"").trim();
+    const x={d:anyDate(c.d>=0?r[c.d]:""),gon,acik,t:Math.abs(t),bak:c.b>=0?String(r[c.b]??"").trim():""};
     const base=fpOf(x,0).slice(0,-2);const k=seenK[base]=(seenK[base]||0)+1;const fp=fpOf(x,k);
     if(S.bankSeen[fp]){R.dup++;return}
     S.bankSeen[fp]=batch;if(t<0){R.out++;return}
