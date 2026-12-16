@@ -1051,7 +1051,7 @@ function renderBank(){const b=$("aBody"),P=S.bankPending.filter(x=>x.status===pe
   const GP=S.giderPending.filter(x=>x.status===gpShow),gc=st=>S.giderPending.filter(x=>x.status===st).length;
   h+=`<div class="edit" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>Sınıflandırılmayan giden ödemeler</h3>
     <div class="row" style="gap:6px">${[["bekliyor","Bekleyen"],["sonra","Daha sonra"],["yoksay","Gider değil"]].map(([k,l])=>`<button class="sm ${gpShow===k?"primary":"ghost"}" data-gps="${k}">${l} (${gc(k)})</button>`).join("")}</div></div>
-    <p class="hint" style="margin:0">Fatura kurumlarına (doğalgaz, elektrik, su, SGK) giden ödemeler ve daha önce sınıflandırdığınız alıcılar otomatik gidere eklenir. Kalanlar için kalemi ve sakinlerin göreceği adı seçin.</p>
+    <p class="hint" style="margin:0">Fatura kurumlarına (doğalgaz, elektrik, su, SGK) giden ödemeler ve daha önce sınıflandırdığınız alıcılar otomatik gidere eklenir. Kalanlar için kalemi ve açıklamayı seçin; alıcı adını sakinler görmez, açıklamayı görür.</p>
     ${GP.length?GP.map(gpRow).join(""):`<p class="hint" style="margin:6px 0 0">${gpShow==="bekliyor"?"Sınıflandırma bekleyen giden ödeme yok.":"Liste boş."}</p>`}</div>`;
   if(S.bankBatches.length)h+=`<details style="margin-top:14px"><summary>Yükleme geçmişi (${S.bankBatches.length})</summary><div class="list">${[...S.bankBatches].reverse().map(x=>`<div class="li"><div><div class="t">${esc(x.name)}</div><div class="hint">${esc(x.at)} · ${x.auto} otomatik, ${x.pend} eşleşmeyen${x.gAuto!=null?` · ${x.gAuto} gider, ${x.gPend} bekleyen gider`:""}</div></div><button class="ghost sm" data-undo="${x.id}">Geri al</button></div>`).join("")}</div></details>`;
   b.innerHTML=h;bindBildirim(b);
@@ -1081,7 +1081,7 @@ let gpShow="bekliyor";
 function gpRow(x){const sg=x.sug||{},k=x.selK??sg.k??"",isI=k==="iade";
   return`<div class="li pend" style="flex-direction:column;align-items:stretch"><div><div class="t">${esc(x.gon||"—")} · <span style="color:var(--bad)">−${tl(x.t)}</span>${+x.hm?` <span class="hint">+ ${tl(x.hm)} masraf</span>`:""}</div><div class="hint">${dd(x.d)} · ${esc(x.acik)}${sg.how?` · Öneri: ${esc(sg.k==="iade"?"aidat iadesi":sg.k)} (${esc(sg.how)})`:""}</div></div>
     <div class="gpform"><select data-gk="${x.id}" aria-label="Kalem"><option value="">Kalem seçin</option>${KALEM_G.map(o=>`<option${o===k?" selected":""}>${o}</option>`).join("")}<option value="iade"${isI?" selected":""}>↩ Daireye aidat iadesi</option></select>
-    ${isI?`<select data-gn="${x.id}" aria-label="Daire">${daireOpt(x.selN||sg.n||0)}</select>`:`<input type="text" data-gf="${x.id}" value="${esc(x.selF??(sg.f||x.gon))}" placeholder="Sakinlerin göreceği ad" aria-label="Sakinlerin göreceği ad">
+    ${isI?`<select data-gn="${x.id}" aria-label="Daire">${daireOpt(x.selN||sg.n||0)}</select>`:`<input type="text" data-gf="${x.id}" value="${esc(x.selF??(sg.f||x.gon))}" placeholder="Alıcı adı (yalnız yönetim görür)" aria-label="Alıcı adı (yalnız yönetim görür)">
     <input type="text" data-ga="${x.id}" value="${esc(x.selA??(sg.a||""))}" placeholder="Ne için" aria-label="Açıklama"><input type="text" data-gp="${x.id}" value="${esc(x.selP||x.d.slice(0,7))}" placeholder="Dönem YYYY-AA" aria-label="Dönem">`}
     <div class="acts"><button class="primary sm" data-gok="${x.id}">${isI?"İadeyi işle":"Gider ekle"}</button>${x.status!=="sonra"?`<button class="ghost sm" data-glater="${x.id}">Daha sonra</button>`:""}${x.status!=="yoksay"?`<button class="ghost sm" data-gign="${x.id}">Gider değil</button>`:`<button class="ghost sm" data-gback="${x.id}">Geri al</button>`}
     ${isI?"":`<label class="row" style="font-weight:400;margin:0;gap:6px;font-size:13px"><input type="checkbox" data-grem="${x.id}"${x.remember!==false?" checked":""} style="width:auto"> Bu alıcıyı hatırla</label>`}</div></div></div>`}
@@ -1332,31 +1332,31 @@ function renderRapor(){const b=$("aBody"),d=rapData();
 let hf={m:"",k:"",q:""},hSeg="liste",gEdit=null,gForm=false;
 function gMonths(){return[...new Set(S.gider.map(g=>g.p))].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().reverse()}
 const gDate=g=>g.d||g.p+"-01";
-function gFiltered(){const q=trLow(hf.q.trim());return S.gider.filter(g=>(!hf.m||g.p===hf.m)&&(!hf.k||g.k===hf.k)&&(!q||[g.k,g.f,g.a].some(v=>trLow(v).includes(q)))).sort((a,b)=>gDate(a)<gDate(b)?1:gDate(a)>gDate(b)?-1:0)}
-function harcamaFilters(){const M=gMonths();if(hf.m&&!M.includes(hf.m))hf.m="";const K=[...new Set(S.gider.map(g=>g.k))].sort((a,b)=>a.localeCompare(b,"tr"));
+function gFiltered(admin){const q=trLow(hf.q.trim());return S.gider.filter(g=>(!hf.m||g.p===hf.m)&&(!hf.k||g.k===hf.k)&&(!q||(admin?[g.k,g.f,g.a]:[g.k,g.a]).some(v=>trLow(v).includes(q)))).sort((a,b)=>gDate(a)<gDate(b)?1:gDate(a)>gDate(b)?-1:0)}
+function harcamaFilters(admin){const M=gMonths();if(hf.m&&!M.includes(hf.m))hf.m="";const K=[...new Set(S.gider.map(g=>g.k))].sort((a,b)=>a.localeCompare(b,"tr"));
   return`<div class="filters"><div><label for="hfm">Ay</label><select id="hfm"><option value="">Tüm aylar</option>${M.map(m=>`<option value="${m}"${m===hf.m?" selected":""}>${ayAd(m)}</option>`).join("")}</select></div>
     <div><label for="hfk">Kalem</label><select id="hfk"><option value="">Tüm kalemler</option>${K.map(k=>`<option${k===hf.k?" selected":""}>${esc(k)}</option>`).join("")}</select></div>
-    <div><label for="hfq">Ara</label><input type="search" id="hfq" value="${esc(hf.q)}" placeholder="Firma, açıklama"></div></div>`}
+    <div><label for="hfq">Ara</label><input type="search" id="hfq" value="${esc(hf.q)}" placeholder="${admin?"Alıcı, açıklama":"Açıklama, kalem"}"></div></div>`}
 function harcamaSummary(L){const tot=L.reduce((a,g)=>a+gTot(g),0),bm=L.reduce((a,g)=>a+(+g.hm||0)+(g.k==="Banka masrafı"?+g.t||0:0),0);
   const K={};L.forEach(g=>K[g.k]=(K[g.k]||0)+gTot(g));const top=Object.entries(K).sort((a,b)=>b[1]-a[1]),mx=top.length?top[0][1]:1;
   return`<div class="sum3" style="margin-top:12px"><div><small>Toplam harcama</small><b>${tlK(tot)}</b></div><div><small>Banka masrafı</small><b>${tlK(bm)}</b></div><div><small>Kayıt</small><b>${L.length}</b></div></div>
   ${top.length>1?`<details${MQ.matches?"":" open"} style="margin:6px 0 4px"><summary>Kalemlere göre dağılım</summary><div style="margin-top:6px">${top.map(([k,v])=>`<div class="kbar"><div>${esc(k)}</div><div><i style="width:${Math.max(2,v/mx*100)}%"></i></div><span>${tl(v)} · %${tot?Math.round(v/tot*100):0}</span></div>`).join("")}</div></details>`:""}`}
 function hxItem(g,admin){const d=gDate(g),[,mo,day]=d.split("-");
   return`<div class="hx"><div class="hd"><b>${day}</b>${(AYLAR[+mo-1]||"").slice(0,3)}</div><div class="hm"><div class="tags"><span class="pill tag">${esc(g.k)}</span>${admin?`<span class="pill src">${g.src==="banka"?"Banka":"Elle"}</span>`:""}${g.p!==d.slice(0,7)?`<span class="pill src">Dönem: ${esc(ayAd(g.p))}</span>`:""}</div>
-    <div class="t">${esc(g.f||g.k)}</div>${g.a?`<div class="hint">${esc(g.a)}</div>`:""}${+g.hm?`<div class="hint">${tl(g.t)} + ${tl(g.hm)} havale masrafı</div>`:""}${tukLine(g)?`<div class="tukl">${tukLine(g)}</div>`:""}${admin&&g.kim?`<div class="hint">Banka: ${esc(g.ka||g.kim)}</div>`:""}
-    ${g.fid?`<button class="linkbtn" style="font-size:13px" data-gfile="${g.id}">Faturayı gör</button>`:""}
+    ${admin?`<div class="t">${esc(g.f||g.k)}</div>${g.a?`<div class="hint">${esc(g.a)}</div>`:""}`:`<div class="t">${esc(g.a||g.k)}</div>`}${+g.hm?`<div class="hint">${tl(g.t)} + ${tl(g.hm)} havale masrafı</div>`:""}${tukLine(g)?`<div class="tukl">${tukLine(g)}</div>`:""}${admin&&g.kim?`<div class="hint">Banka: ${esc(g.ka||g.kim)}</div>`:""}
+    ${admin&&g.fid?`<button class="linkbtn" style="font-size:13px" data-gfile="${g.id}">Faturayı gör</button>`:""}
     ${admin?`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost sm" data-gedit="${g.id}">${gEdit===g.id?"Kapat":"Düzenle"}</button><button class="ghost sm" data-gdel="${g.id}">Sil</button></div>`:""}</div>
     <div class="ha">${tl(gTot(g))}</div></div>
     ${admin&&gEdit===g.id?`<form class="edit" data-gsave="${g.id}" style="margin:8px 0 12px">${gFields("ge_",g)}<div class="row"><button class="primary sm" type="submit">Kaydet</button><button class="ghost sm" type="button" data-gedit="${g.id}">Vazgeç</button></div></form>`:""}`}
 function gFields(px,g={}){const k=g.k||"Doğalgaz";return`<div class="grid2">
   <div><label for="${px}k">Kalem</label><select id="${px}k">${KALEM_G.map(o=>`<option${o===k?" selected":""}>${o}</option>`).join("")}${!KALEM_G.includes(k)?`<option selected>${esc(k)}</option>`:""}</select></div>
-  <div><label for="${px}f">Firma / alıcı (sakinler görür)</label><input type="text" id="${px}f" value="${esc(g.f||"")}" placeholder="ör. Başkent Doğalgaz"></div>
+  <div><label for="${px}f">Alıcı / firma (yalnız yönetim görür)</label><input type="text" id="${px}f" value="${esc(g.f||"")}" placeholder="ör. Başkent Doğalgaz"></div>
   <div><label for="${px}t">Tutar (TL)</label><input type="text" id="${px}t" inputmode="decimal" value="${g.t!=null?fmtIn(g.t):""}" placeholder="ör. 118.000,00"></div>
   <div><label for="${px}hm">Havale masrafı (TL)</label><input type="text" id="${px}hm" inputmode="decimal" value="${+g.hm?fmtIn(g.hm):""}" placeholder="komisyon + BSMV"></div>
   <div><label for="${px}p">Dönem (YYYY-AA)</label><input type="text" id="${px}p" value="${esc(g.p||thisMonth())}"></div>
   <div><label for="${px}d">Ödeme tarihi</label><input type="text" id="${px}d" value="${esc(dd(g.d||today()))}"></div>
   <div><label for="${px}mk">Tüketim (isteğe bağlı)</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="${px}mk" inputmode="decimal" value="${g.mk>0?fmtIn(g.mk):""}" placeholder="ör. 34.910"><select id="${px}br" style="width:86px;flex:none">${["kWh","m³","sm³","adet","saat","—"].map(x=>`<option${x===(g.br||BIRIM[k]||"kWh")?" selected":""}>${x}</option>`).join("")}</select></div></div>
-  <div><label for="${px}a">Açıklama (ne için)</label><input type="text" id="${px}a" value="${esc(g.a||"")}" placeholder="ör. Kasım faturası, ortak sayaç"></div>
+  <div><label for="${px}a">Açıklama (sakinler görür)</label><input type="text" id="${px}a" value="${esc(g.a||"")}" placeholder="ör. Kasım faturası, ortak sayaç"></div>
   <div class="full"><label>Fatura / dekont (isteğe bağlı)</label>${fileIn(px+"x",".pdf,image/*")}</div></div>`}
 function gRead(px){const v=id=>$(px+id).value.trim(),t=parseMoney(v("t")),hm=v("hm")?parseMoney(v("hm")):0,mk=v("mk")?parseMoney(v("mk")):0,p=v("p");
   if(!(t>0))return toast("Tutarı kontrol edin"),null;if(!/^\d{4}-\d{2}$/.test(p))return toast("Dönemi YYYY-AA biçiminde yazın"),null;if(isNaN(hm)||hm<0)return toast("Havale masrafını kontrol edin"),null;
@@ -1366,24 +1366,24 @@ function bindHarcama(root,rerender){
   const m=$("hfm"),k=$("hfk"),q=$("hfq");if(m)m.onchange=()=>{hf.m=m.value;rerender()};if(k)k.onchange=()=>{hf.k=k.value;rerender()};
   if(q)q.oninput=()=>{hf.q=q.value;const pos=q.selectionStart;rerender();const q2=$("hfq");if(q2){q2.focus();q2.setSelectionRange(pos,pos)}};
   root.querySelectorAll("[data-gfile]").forEach(b=>b.onclick=()=>{const g=S.gider.find(x=>x.id===b.dataset.gfile);if(g)viewFile(g.fid,(g.f||g.k)+" · fatura")})}
-function renderGider(){const b=$("aBody"),L=gFiltered(),pend=S.giderPending.filter(x=>x.status==="bekliyor").length;
+function renderGider(){const b=$("aBody"),L=gFiltered(true),pend=S.giderPending.filter(x=>x.status==="bekliyor").length;
   b.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Harcamalar</h3><button class="primary sm" id="gNew">${gForm?"Formu kapat":"+ Gider ekle"}</button></div>
     ${pend?`<div class="msg info" style="margin-top:10px">Banka dökümünden gelen <b>${pend}</b> giden ödeme sınıflandırma bekliyor. <button class="linkbtn" data-gotab="banka">Banka hareketlerine git</button></div>`:""}
     ${gForm?`<form id="fG" class="edit" style="margin-top:12px"><h3>Elle gider ekle</h3><p class="hint" style="margin:0">Nakit ödemeler ya da bankada görünmeyen giderler için. Bankadan ödenen bir gideri burada girdiyseniz, döküm yüklenince aynı tutarlı ödeme bununla eşleşir ve ikinci kez sayılmaz.</p>${gFields("gn_")}<div class="row"><button class="primary" type="submit">Gideri ekle</button></div></form>`:""}
-    <div style="margin-top:14px">${harcamaFilters()}</div>${harcamaSummary(L)}
+    <div style="margin-top:14px">${harcamaFilters(true)}</div>${harcamaSummary(L)}
     <div>${L.map(g=>hxItem(g,true)).join("")||'<p class="hint">Bu filtreye uyan gider yok.</p>'}</div>`;
   bindHarcama(b,renderGider);bindGKalem("gn_");bindGKalem("ge_");
   $("gNew").onclick=()=>{gForm=!gForm;renderGider();if(gForm)$("gn_t").focus()};
   if($("fG"))$("fG").onsubmit=async e=>{e.preventDefault();const g=gRead("gn_");if(!g)return;const f=$("gn_x").files[0],fid=await storeFile(f);
     Object.assign(g,{id:rnd(6),src:"elle",fid:fid||null,file:f?f.name:""});S.gider.push(g);
-    if(fid)S.docs.push({id:rnd(8),d:g.d,tur:"Fatura",b:g.k+" faturası · "+ayAd(g.p),f:g.f,t:g.t,file:f.name,fid});save();gForm=false;renderGider();toast("Gider eklendi")};
+    save();gForm=false;renderGider();toast("Gider eklendi")};
   b.querySelectorAll("[data-gedit]").forEach(x=>x.onclick=()=>{gEdit=gEdit===x.dataset.gedit?null:x.dataset.gedit;renderGider()});
   b.querySelectorAll("[data-gdel]").forEach(x=>x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}const g=S.gider.find(y=>y.id===x.dataset.gdel);
     if(g&&g.fp)S.bankSeen[g.fp]=S.bankSeen[g.fp]||"silindi";S.gider=S.gider.filter(y=>y.id!==x.dataset.gdel);save();renderGider();toast("Gider silindi")});
   b.querySelectorAll("[data-gsave]").forEach(fm=>fm.onsubmit=async e=>{e.preventDefault();const g=S.gider.find(y=>y.id===fm.dataset.gsave),v=gRead("ge_");if(!g||!v)return;
     const f=$("ge_x").files[0];if(f){const fid=await storeFile(f);if(fid){v.fid=fid;v.file=f.name}}Object.assign(g,v);save();gEdit=null;renderGider();toast("Gider güncellendi")})}
-function harcamaOwner(){const L=gFiltered();return`<div class="seg">${[["liste","Harcamalar"],["ozet","Aylık gelir-gider"]].map(([k,l])=>`<button class="sm ${hSeg===k?"primary":"ghost"}" data-hseg="${k}">${l}</button>`).join("")}</div>`+
-  (hSeg==="liste"?`<p class="hint" style="margin:0 0 10px">Sitenin tüm harcamaları: faturalar, maaşlar, onarımlar ve banka masrafları. Kayıtları yönetim girer.</p>${harcamaFilters()}${harcamaSummary(L)}<div>${L.map(g=>hxItem(g,false)).join("")||'<p class="hint">Bu filtreye uyan harcama yok.</p>'}</div>`:giderView())}
+function harcamaOwner(){const L=gFiltered(false);return`<div class="seg">${[["liste","Harcamalar"],["ozet","Aylık gelir-gider"]].map(([k,l])=>`<button class="sm ${hSeg===k?"primary":"ghost"}" data-hseg="${k}">${l}</button>`).join("")}</div>`+
+  (hSeg==="liste"?`<p class="hint" style="margin:0 0 10px">Sitenin tüm harcamaları kalem ve açıklamasıyla: faturalar, maaşlar, onarımlar ve banka masrafları. Kayıtları yönetim girer.</p>${harcamaFilters(false)}${harcamaSummary(L)}<div>${L.map(g=>hxItem(g,false)).join("")||'<p class="hint">Bu filtreye uyan harcama yok.</p>'}</div>`:giderView())}
 
 /* ---------- Toplu Excel raporları (aylık / yıllık, bizim liste düzeni) ---------- */
 let EJP=null;
