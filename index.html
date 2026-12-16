@@ -1343,7 +1343,7 @@ function harcamaSummary(L){const tot=L.reduce((a,g)=>a+gTot(g),0),bm=L.reduce((a
   ${top.length>1?`<details${MQ.matches?"":" open"} style="margin:6px 0 4px"><summary>Kalemlere göre dağılım</summary><div style="margin-top:6px">${top.map(([k,v])=>`<div class="kbar"><div>${esc(k)}</div><div><i style="width:${Math.max(2,v/mx*100)}%"></i></div><span>${tl(v)} · %${tot?Math.round(v/tot*100):0}</span></div>`).join("")}</div></details>`:""}`}
 function hxItem(g,admin){const d=gDate(g),[,mo,day]=d.split("-");
   return`<div class="hx"><div class="hd"><b>${day}</b>${(AYLAR[+mo-1]||"").slice(0,3)}</div><div class="hm"><div class="tags"><span class="pill tag">${esc(g.k)}</span>${admin?`<span class="pill src">${g.src==="banka"?"Banka":"Elle"}</span>`:""}${g.p!==d.slice(0,7)?`<span class="pill src">Dönem: ${esc(ayAd(g.p))}</span>`:""}</div>
-    ${admin?`<div class="t">${esc(g.f||g.k)}</div>${g.a?`<div class="hint">${esc(g.a)}</div>`:""}`:`<div class="t">${esc(g.a||g.k)}</div>`}${+g.hm?`<div class="hint">${tl(g.t)} + ${tl(g.hm)} havale masrafı</div>`:""}${tukLine(g)?`<div class="tukl">${tukLine(g)}</div>`:""}${admin&&g.kim?`<div class="hint">Banka: ${esc(g.ka||g.kim)}</div>`:""}
+    ${admin?`<div class="t">${esc(g.f||g.k)}</div>${g.a?`<div class="hint">${esc(g.a)}</div>`:""}${g.not?`<div class="hint">Yönetim notu: ${esc(g.not)}</div>`:""}`:`<div class="t">${esc(g.a||g.k)}</div>`}${+g.hm?`<div class="hint">${tl(g.t)} + ${tl(g.hm)} havale masrafı</div>`:""}${tukLine(g)?`<div class="tukl">${tukLine(g)}</div>`:""}${admin&&g.kim?`<div class="hint">Banka: ${esc(g.ka||g.kim)}</div>`:""}
     ${admin&&g.fid?`<button class="linkbtn" style="font-size:13px" data-gfile="${g.id}">Faturayı gör</button>`:""}
     ${admin?`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost sm" data-gedit="${g.id}">${gEdit===g.id?"Kapat":"Düzenle"}</button><button class="ghost sm" data-gdel="${g.id}">Sil</button></div>`:""}</div>
     <div class="ha">${tl(gTot(g))}</div></div>
@@ -1357,10 +1357,11 @@ function gFields(px,g={}){const k=g.k||"Doğalgaz";return`<div class="grid2">
   <div><label for="${px}d">Ödeme tarihi</label><input type="text" id="${px}d" value="${esc(dd(g.d||today()))}"></div>
   <div><label for="${px}mk">Tüketim (isteğe bağlı)</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="${px}mk" inputmode="decimal" value="${g.mk>0?fmtIn(g.mk):""}" placeholder="ör. 34.910"><select id="${px}br" style="width:86px;flex:none">${["kWh","m³","sm³","adet","saat","—"].map(x=>`<option${x===(g.br||BIRIM[k]||"kWh")?" selected":""}>${x}</option>`).join("")}</select></div></div>
   <div><label for="${px}a">Açıklama (sakinler görür)</label><input type="text" id="${px}a" value="${esc(g.a||"")}" placeholder="ör. Kasım faturası, ortak sayaç"></div>
+  <div><label for="${px}not">Yönetim notu (sakinler görmez)</label><input type="text" id="${px}not" value="${esc(g.not||"")}" placeholder="ör. kime, neden ödendi"></div>
   <div class="full"><label>Fatura / dekont (isteğe bağlı)</label>${fileIn(px+"x",".pdf,image/*")}</div></div>`}
 function gRead(px){const v=id=>$(px+id).value.trim(),t=parseMoney(v("t")),hm=v("hm")?parseMoney(v("hm")):0,mk=v("mk")?parseMoney(v("mk")):0,p=v("p");
   if(!(t>0))return toast("Tutarı kontrol edin"),null;if(!/^\d{4}-\d{2}$/.test(p))return toast("Dönemi YYYY-AA biçiminde yazın"),null;if(isNaN(hm)||hm<0)return toast("Havale masrafını kontrol edin"),null;
-  const br=$(px+"br").value;return{k:$(px+"k").value,f:v("f"),t:r2(t),hm:r2(hm),p,d:anyDate(v("d")),mk:mk>0?mk:null,br:mk>0&&br!=="—"?br:"",a:v("a")}}
+  const br=$(px+"br").value;return{k:$(px+"k").value,f:v("f"),t:r2(t),hm:r2(hm),p,d:anyDate(v("d")),mk:mk>0?mk:null,br:mk>0&&br!=="—"?br:"",a:v("a"),not:v("not")}}
 function bindGKalem(px){const k=$(px+"k");if(k)k.onchange=()=>{const b=BIRIM[k.value];if(b)$(px+"br").value=b}}
 function bindHarcama(root,rerender){
   const m=$("hfm"),k=$("hfk"),q=$("hfq");if(m)m.onchange=()=>{hf.m=m.value;rerender()};if(k)k.onchange=()=>{hf.k=k.value;rerender()};
@@ -1429,7 +1430,7 @@ function payStyle(totCol,paidCol,kalCols){return(ri,ci,c,r)=>{if(ci===paidCol&&r
 function kasaEntries(){const E=[],pay={};
   for(let n=1;n<=N;n++)(S.rows[n]||[]).forEach(x=>{if(x.iade&&+x.t>0)E.push({d:x.d,tur:"Gider",cat:"Aidat + Isınma",k:"Aidat iadesi",kim:"Daire "+n,ne:"Aidat iadesi",sek:"Havale/EFT",g:0,c:+x.t,hm:0});if(x.k!=="Ödeme"||!(+x.o>0)||x.nk)return;const rt=rowTur(x),cat=rt==="ek"?"Demirbaş Ek Aidat":rt==="eski"?"Diğer Gelir":"Aidat + Isınma",key=x.d+"|"+cat,o=pay[key]||(pay[key]={d:x.d,cat,t:0,n:new Set()});o.t+=+x.o;o.n.add(n)});
   Object.values(pay).forEach(o=>E.push({d:o.d,tur:"Gelir",cat:o.cat,kim:"Akbank",ne:(o.cat==="Aidat + Isınma"?"Aidat + ısınma tahsilatı":o.cat==="Diğer Gelir"?"Eski dönem aidat borcu tahsilatı":"Demirbaş ek aidat tahsilatı")+" ("+o.n.size+" daire)",sek:"Havale/EFT",g:r2(o.t),c:0,hm:0}));
-  S.gider.forEach(g=>E.push({d:g.d||g.p+"-01",tur:"Gider",cat:GKAT[g.k]||"Diğer Gider",k:g.k,kim:g.f||"",ne:g.k+(g.a?" · "+g.a:"")+(g.mk>0?` (${qty(g.mk)} ${g.br||""})`:""),sek:g.sek||"Havale/EFT",g:0,c:+g.t||0,hm:+g.hm||0}));
+  S.gider.forEach(g=>E.push({d:g.d||g.p+"-01",tur:"Gider",cat:GKAT[g.k]||"Diğer Gider",k:g.k,kim:g.f||"",ne:g.k+(g.a?" · "+g.a:"")+(g.not?" · Yönetim notu: "+g.not:"")+(g.mk>0?` (${qty(g.mk)} ${g.br||""})`:""),sek:g.sek||"Havale/EFT",g:0,c:+g.t||0,hm:+g.hm||0}));
   return E.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.tur===b.tur?0:a.tur==="Gelir"?-1:1)}
 function sheetAlacak(wb,rd){const rows=[];for(let n=1;n<=N;n++){const u=S.users[n],a=balanceBy(n,"aidat"),e=balanceBy(n,"ek"),o=balanceBy(n,"eski");rows.push([n,u.ad||"",u.kiraci||"",u.tel||"",a,e,o,r2(a+e+o)])}
   const sum=i=>r2(rows.reduce((s,r)=>s+r[i],0)),al=r2(rows.reduce((s,r)=>s+Math.max(r[7],0),0)),ve=r2(rows.reduce((s,r)=>s+Math.max(-r[7],0),0));
@@ -1495,7 +1496,7 @@ async function buildMonthly(m){const EJ=await loadEJ(),wb=new EJ.Workbook();wb.c
   /* Masraflar */
   const prv=giderAy(prevM(m)),G=S.gider.filter(g=>g.p===m);
   const mCols=[{h:"Kalem",w:18},{h:"Kategori",w:18},{h:"Firma",w:22},{h:"Açıklama",w:32},{h:"Tüketim",w:11,t:"qty"},{h:"Birim",w:7},{h:"Birim Fiyat (TL)",w:12,t:"tl"},{h:"Tutar (TL)",w:13,t:"tl"},{h:"Havale Masrafı (TL)",w:12,t:"tl"},{h:"Önceki Ay Tüketim",w:12,t:"qty"},{h:"Önceki Ay Tutar (TL)",w:13,t:"tl"},{h:"Değişim %",w:10,t:"pct"},{h:"Ödeme Tarihi",w:12,t:"date"}];
-  const mRows=G.map(g=>{const q=prv[g.k];return[g.k,GKAT[g.k]||"Diğer Gider",g.f||"",g.a||"",g.mk>0?+g.mk:"",g.mk>0?g.br||"":"",g.mk>0?r2(g.t/g.mk):"",+g.t||0,+g.hm||"",q&&q.mk>0?q.mk:"",q?q.t:"",q&&q.t?Math.round(((+g.t||0)-q.t)/q.t*100):"",g.d||""]});
+  const mRows=G.map(g=>{const q=prv[g.k];return[g.k,GKAT[g.k]||"Diğer Gider",g.f||"",(g.a||"")+(g.not?" · Yönetim notu: "+g.not:""),g.mk>0?+g.mk:"",g.mk>0?g.br||"":"",g.mk>0?r2(g.t/g.mk):"",+g.t||0,+g.hm||"",q&&q.mk>0?q.mk:"",q?q.t:"",q&&q.t?Math.round(((+g.t||0)-q.t)/q.t*100):"",g.d||""]});
   const mt=r2(G.reduce((s,g)=>s+(+g.t||0),0)),mh=r2(G.reduce((s,g)=>s+(+g.hm||0),0)),pt=r2(S.gider.filter(g=>g.p===prevM(m)).reduce((s,g)=>s+(+g.t||0),0));
   xSheet(wb,"Masraflar","AYLIK MASRAF KONTROLÜ · "+label,"Tüketim = tutar karşılaştırması; değişim önceki ayın aynı kalemine göre.",mCols,mRows.length?mRows:[["Bu ay gider girilmedi"]],
     {foot:["TOPLAM","","","","","","",mt,mh||"","",pt,pt?Math.round((mt-pt)/pt*100):"",""],style:(ri,ci,c,r)=>{if(ci===11&&typeof r[11]==="number"&&r[11]>15)c.font={color:{argb:XC.bad},bold:true}}});
@@ -1568,7 +1569,7 @@ async function buildYearly(y){const EJ=await loadEJ(),wb=new EJ.Workbook();wb.cr
   /* Gider detayı, tüketim, ödemeler */
   const GD=S.gider.filter(g=>String(g.p).startsWith(y+"-")).sort((a,b)=>a.p<b.p?-1:a.p>b.p?1:0);
   xSheet(wb,"Giderler","SİTE GİDERLERİ · "+y,rd,[{h:"Dönem",w:10},{h:"Ödeme Tarihi",w:12,t:"date"},{h:"Kalem",w:18},{h:"Kategori",w:18},{h:"Firma",w:22},{h:"Açıklama",w:32},{h:"Tüketim",w:11,t:"qty"},{h:"Birim",w:7},{h:"Birim Fiyat (TL)",w:12,t:"tl"},{h:"Tutar (TL)",w:13,t:"tl"},{h:"Havale Masrafı (TL)",w:12,t:"tl"},{h:"Kaynak",w:9}],
-    GD.length?GD.map(g=>[g.p,g.d||"",g.k,GKAT[g.k]||"Diğer Gider",g.f||"",g.a||"",g.mk>0?+g.mk:"",g.mk>0?g.br||"":"",g.mk>0?r2(g.t/g.mk):"",+g.t||0,+g.hm||"",g.src==="banka"?"Banka":"Elle"]):[["Kayıt yok"]],{foot:GD.length?["TOPLAM","","","","","","","","",r2(GD.reduce((s,g)=>s+(+g.t||0),0)),r2(GD.reduce((s,g)=>s+(+g.hm||0),0))||"",""]:null});
+    GD.length?GD.map(g=>[g.p,g.d||"",g.k,GKAT[g.k]||"Diğer Gider",g.f||"",(g.a||"")+(g.not?" · Yönetim notu: "+g.not:""),g.mk>0?+g.mk:"",g.mk>0?g.br||"":"",g.mk>0?r2(g.t/g.mk):"",+g.t||0,+g.hm||"",g.src==="banka"?"Banka":"Elle"]):[["Kayıt yok"]],{foot:GD.length?["TOPLAM","","","","","","","","",r2(GD.reduce((s,g)=>s+(+g.t||0),0)),r2(GD.reduce((s,g)=>s+(+g.hm||0),0))||"",""]:null});
   const tr=tukRows(p=>p.startsWith(y+"-"));xSheet(wb,"Tüketim","DAİRE TÜKETİMLERİ · "+y,rd,TUK_COLS,tr.length?tr:[["Kayıt yok"]],{foot:tr.length?["TOPLAM","","","","","","","",r2(tr.reduce((s,r)=>s+r[8],0))]:null});
   const pr=payRows(from,to);xSheet(wb,"Ödemeler","GELEN ÖDEMELER · "+y,rd,PAY_COLS,pr.length?pr:[["","","","","Kayıt yok"]],{foot:pr.length?["TOPLAM",pr.length+" ödeme","","","",r2(pr.reduce((s,r)=>s+r[5],0)),""]:null});
   return wb}
