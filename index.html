@@ -176,7 +176,7 @@ input[type=file]{max-width:100%}
 .gpform .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tukm{display:none}
 .bulkdl{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:14px;margin-bottom:18px}
-.bdgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .bdbox{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px}
 .bdbox label{display:block;margin-bottom:6px}
 .bdbox select{min-width:0;flex:1}
@@ -267,6 +267,7 @@ textarea:focus{border-color:var(--accent);outline:none}
 .logincard .unlock form.unlockrow{padding:0;display:flex;flex-direction:row;gap:8px}.unlockrow input{flex:1;min-width:0}
 @media(max-width:860px){.telrow input{flex-basis:100%}#vAdmin .edit .grid2.tg{grid-template-columns:1fr}}
 body.realmode .demo{background:#0A8F3C;color:#fff}
+body .demo.syncerr{background:#E0242B;color:#fff}
 </style>
 
 </head><body>
@@ -448,8 +449,11 @@ function fresh(){
 /* Gerçek veri: FIN düz (yalnız gizli Claude linki), ENC şifreli (GitHub; şifreyle açılır) */
 const FIN=null;
 const ENC=null;
-const KEY_R="asiyan-gercek-v1",KEY_RE="asiyan-gercek-enc-v1";
+/* Çevrimiçi: Google Apps Script sunucusu (veriler yönetimin Google Drive'ında) */
+const API="https://script.google.com/macros/s/AKfycbzj2aC5lYaXTwm0O3IiD1RYQQHl8-pJPtia8LPfGmwBfnNW33fEDnWy-ZTlaJL4DgB9/exec";
+const KEY_R="asiyan-gercek-v1",KEY_RE="asiyan-gercek-enc-v1",SES_KEY="asiyan-oturum";
 let MODE="demo",encKey=null,FINX=FIN;
+let SES=null,SHOWPW={},POLL=null;const SYNC={v:0,iv:0,ts:0,dirty:false,busy:false,again:false,t:null,err:"",last:"",js:""};
 function prep(){
 (S.gider||[]).forEach(g=>{if(g.mk===undefined&&!g.br)sampleMk(g);if(!g.id)g.id=rnd(6);if(!g.src)g.src="elle"});S.giderPending=S.giderPending||[];S.giderMap=S.giderMap||{};
 S.bildirim=S.bildirim||[];S.bankSeen=S.bankSeen||{};S.bankPending=S.bankPending||[];S.bankBatches=S.bankBatches||[];S.bankMap=S.bankMap||{};S.sms=S.sms||[];
@@ -458,14 +462,15 @@ if(!S.talep)S.talep=[{id:"t1",n:7,d:"2026-12-08",kat:"Arıza",m:"Asansör 3. kat
 S.haric=S.haric||[];Object.values(S.users).forEach(u=>{if(u.kadi===undefined)u.kadi=""});}
 const realFresh=f=>JSON.parse(JSON.stringify(f));
 let S;
-if(FIN){MODE="real";try{S=JSON.parse(localStorage.getItem(KEY_R)||"null")}catch(e){S=null}if(!S||S.finV!==FIN.finV)S=realFresh(FIN)}
+if(API){MODE="online";S=emptyState()}
+else if(FIN){MODE="real";try{S=JSON.parse(localStorage.getItem(KEY_R)||"null")}catch(e){S=null}if(!S||S.finV!==FIN.finV)S=realFresh(FIN)}
 else{try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 const REAL=null;
 if(!S||!S.users)S=fresh();
-if(REAL&&S.realV!==1){for(let n=1;n<=N;n++){const u=S.users[n];u.ad=REAL[n]||"";u.kiraci="";u.ktel="";if(n===9)u.tel=""}S.users[38].kiraci="Bahadır Karaca";S.users[38].ktel="0500 999 38 38";S.realV=1;S.bankMap={};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
+/* (eski gerçek-isim modu kaldırıldı; gerçek veriler artık sunucuda) */}
 prep();
 let encT=null;
-function save(){if(MODE==="real"){if(encKey){clearTimeout(encT);encT=setTimeout(encSave,60)}else try{localStorage.setItem(KEY_R,JSON.stringify(S))}catch(e){}return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){if(MODE==="online"){if(SES&&SES.rol==="admin")onlineSave();else try{localStorage.setItem("asiyan-kur-gizle",S.hideInstall?"1":"")}catch(e){}return}if(MODE==="real"){if(encKey){clearTimeout(encT);encT=setTimeout(encSave,60)}else try{localStorage.setItem(KEY_R,JSON.stringify(S))}catch(e){}return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const b64d=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 function b64e(u){u=new Uint8Array(u);let x="";for(let i=0;i<u.length;i+=0x8000)x+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(x)}
 async function encSave(){if(!encKey)return;try{const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},encKey,new TextEncoder().encode(JSON.stringify(S)));localStorage.setItem(KEY_RE,JSON.stringify({v:S.finV,i:b64e(iv),c:b64e(ct)}))}catch(e){}}
@@ -493,6 +498,7 @@ function hitapOf(n){const u=S.users[n]||{},h=String(u.hitap||"").trim(),ad=Strin
 let who=null;
 function view(id){["vLogin","vInvite","vBadLink","vForgot","vOwner","vAdmin"].forEach(v=>$(v).hidden=v!==id);$("logout").hidden=!who;$("fab").hidden=id!=="vAdmin";document.body.classList.toggle("inapp",id==="vOwner"||id==="vAdmin");document.body.classList.toggle("auth",!(id==="vOwner"||id==="vAdmin"));$("sub").textContent=id==="vAdmin"?"Yönetim paneli":id==="vOwner"&&curOwner?"Daire "+curOwner+" · Site portalı":"Site portalı · 63 daire"}
 function route(){
+  if(MODE==="online"&&onlineRoute())return;
   const h=decodeURIComponent(location.hash.slice(1));
   let m=h.match(/^davet-(\d{2})-([a-z0-9]+)$/);
   if(m){const n=+m[1],u=S.users[n];
@@ -511,18 +517,18 @@ window.addEventListener("hashchange",route);
 $("badBack").onclick=()=>{location.hash="";view("vLogin")};
 
 /* Giriş */
-function renderAccs(){$("accs").innerHTML=Object.entries(MODE==="real"?{}:DEMO_USERS).map(([n,u])=>`<button type="button" class="acc" data-u="daire${pad(n)}" data-p="${u[1]}"><b>daire${pad(n)}</b><br>Şifre: <b>${u[1]}</b></button>`).join("")+
+function renderAccs(){if(MODE==="online"){$("accs").innerHTML="";return}$("accs").innerHTML=Object.entries(MODE==="real"?{}:DEMO_USERS).map(([n,u])=>`<button type="button" class="acc" data-u="daire${pad(n)}" data-p="${u[1]}"><b>daire${pad(n)}</b><br>Şifre: <b>${u[1]}</b></button>`).join("")+
   `<button type="button" class="acc" data-u="${ADMIN.u}" data-p="${ADMIN.p}"><b>Yönetim</b><br>${ADMIN.u} / <b>${ADMIN.p}</b></button>`;
   if($("accHint"))$("accHint").textContent=MODE==="real"?"Yönetim girişi (dokununca doldurulur):":"Deneme hesapları (dokununca doldurulur):";}
 renderAccs();
-function applyMode(){const ds=$("demoStrip");if(ds)ds.innerHTML=MODE==="real"?`Gerçek veriler · ${dd(String(S.finV||"").slice(0,10))} itibarıyla<span class="dl1"> · değişiklikler yalnızca bu tarayıcıda kalır, Excel dosyaları değişmez</span>`:'Deneme sürümü<span class="dl1">: veriler örnektir, yalnızca bu tarayıcıda saklanır.</span><span class="dm1"> · veriler örnektir</span>';
+function applyMode(){if(MODE==="online")return onlineMode();const ds=$("demoStrip");if(ds)ds.innerHTML=MODE==="real"?`Gerçek veriler · ${dd(String(S.finV||"").slice(0,10))} itibarıyla<span class="dl1"> · değişiklikler yalnızca bu tarayıcıda kalır, Excel dosyaları değişmez</span>`:'Deneme sürümü<span class="dl1">: veriler örnektir, yalnızca bu tarayıcıda saklanır.</span><span class="dm1"> · veriler örnektir</span>';
   document.body.classList.toggle("realmode",MODE==="real");if($("unlockBox"))$("unlockBox").hidden=!(ENC&&MODE!=="real");renderAccs()}
 applyMode();
 if($("fUnlock"))$("fUnlock").addEventListener("submit",async e=>{e.preventDefault();const er=$("uErr"),btn=$("uBtn");er.hidden=true;btn.disabled=true;btn.textContent="Açılıyor…";
   try{await unlockReal($("upw").value);$("upw").value="";$("lErr").hidden=true;who="admin";showAdmin();toast("Gerçek veriler açıldı")}catch(err){er.textContent="Şifre hatalı, tekrar deneyin.";er.hidden=false}finally{btn.disabled=false;btn.textContent="Verileri aç"}});
 $("accs").addEventListener("click",e=>{const b=e.target.closest(".acc");if(!b)return;$("lu").value=b.dataset.u;$("lp").value=b.dataset.p});
 function parseNo(v){v=String(v??"").trim();const m=v.match(/(\d+)(?!.*\d)/);if(!m)return null;const n=parseInt(m[1],10);return n>=1&&n<=N?n:null}
-$("fLogin").addEventListener("submit",e=>{e.preventDefault();
+$("fLogin").addEventListener("submit",e=>{e.preventDefault();if(MODE==="online")return onlineLogin();
   const u=$("lu").value.trim().toLowerCase(),p=$("lp").value;const err=t=>{$("lErr").textContent=t;$("lErr").hidden=false};
   if(u===ADMIN.u){if(p===ADMIN.p){who="admin";$("lErr").hidden=true;$("lp").value="";return showAdmin()}return err("Yönetim şifresi hatalı.")}
   let n=null;for(let i=1;i<=N;i++)if(S.users[i].kadi&&trLow(S.users[i].kadi)===trLow(u)){n=i;break}
@@ -532,7 +538,7 @@ $("fLogin").addEventListener("submit",e=>{e.preventDefault();
   if(us.status==="kilitli")return err("Bu hesap yönetim tarafından kilitlendi. Yönetime başvurun.");
   if(us.pass!==p)return err("Daire no veya şifre hatalı. Unuttuysanız \"Şifremi unuttum\" ile Gmail'inize link isteyin.");
   $("lErr").hidden=true;$("lp").value="";who=n;oTab="ozet";showOwner()});
-$("logout").onclick=()=>{who=null;location.hash="";if(encKey){clearTimeout(encT);encSave().then(()=>location.reload());return}view("vLogin")};
+$("logout").onclick=()=>{if(MODE==="online")return onlineLogout();who=null;location.hash="";if(encKey){clearTimeout(encT);encSave().then(()=>location.reload());return}view("vLogin")};
 
 /* Davet / sıfırlama formu */
 $("fInvite").addEventListener("submit",e=>{e.preventDefault();
@@ -540,6 +546,7 @@ $("fInvite").addEventListener("submit",e=>{e.preventDefault();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return err("Geçerli bir e-posta adresi yazın.");
   if(p1.length<8)return err("Şifre en az 8 karakter olmalı.");
   if(p1!==p2)return err("Şifreler aynı değil.");
+  if(MODE==="online")return onlineInvite(em,p1);
   const u=S.users[inv.n];u.email=em;u.pass=p1;u.status="aktif";u.invite=null;
   if(inv.kind==="sifirla")delete S.resets[inv.tok];
   save();$("iErr").hidden=true;$("ip1").value=$("ip2").value="";
@@ -548,7 +555,7 @@ $("fInvite").addEventListener("submit",e=>{e.preventDefault();
 /* Şifremi unuttum */
 $("toForgot").onclick=()=>{$("fErr").hidden=$("fOk").hidden=true;$("fu").value=$("lu").value;view("vForgot")};
 $("fBack").onclick=()=>view("vLogin");
-$("fForgot").addEventListener("submit",e=>{e.preventDefault();
+$("fForgot").addEventListener("submit",e=>{e.preventDefault();if(MODE==="online")return onlineForgot();
   const n=parseNo($("fu").value),em=$("fe").value.trim().toLowerCase();$("fErr").hidden=$("fOk").hidden=true;
   if(!n){$("fErr").textContent="Daire no 1 ile 63 arasında olmalı.";$("fErr").hidden=false;return}
   const u=S.users[n];
@@ -579,7 +586,7 @@ function ownerHome(n){
   <div class="cols">
     <div class="card"><div class="cardhead"><h3>Son hareketler</h3><button class="linkbtn" data-go="aidat">Tümü</button></div><div class="list">${recent.map(x=>`<div class="li"><div><div class="t">${esc(x.k==="Ödeme"?(TUR_OD[x.tur]||"Aidat")+" ödemesi":x.k)}</div><div class="hint">${dd(x.d)} · ${esc(x.a)}</div></div><div class="amt ${+x.o?"plus":""}">${+x.o?"+"+tl(x.o):tl(x.t)}</div></div>`).join("")||'<p class="hint">Henüz hareket yok.</p>'}</div></div>
     <div class="card"><div class="cardhead"><h3>Son belgeler</h3><button class="linkbtn" data-go="belge">Tümü</button></div><div class="list">${docs.map(x=>`<div class="li"><div><span class="pill tag">${esc(x.tur)}</span><div class="t" style="margin-top:4px">${esc(x.b)}</div><div class="hint">${dd(x.d)}${x.f?" · "+esc(x.f):""} · <button class="linkbtn" style="font-size:13px" data-doc="view" data-id="${x.id}">Görüntüle</button></div></div><div class="amt">${x.t!=null&&x.t!==""?tl(x.t):""}</div></div>`).join("")||'<p class="hint">Henüz belge yok.</p>'}</div></div>
-  </div>`;
+  </div>${MODE==="online"&&SES&&SES.rol!=="admin"?'<p class="hint" style="text-align:center;margin:14px 0 0"><button class="linkbtn" data-pwchg="1">Şifremi değiştir</button></p>':""}`;
 }
 function docsTable(){S.docs.forEach(x=>{if(!x.id)x.id=rnd(8)});return '<table><thead><tr><th>Tarih</th><th>Belge</th><th class="n">Tutar</th><th></th></tr></thead><tbody>'+
   [...S.docs].sort((a,b)=>a.d<b.d?1:-1).map(x=>`<tr><td>${dd(x.d)}</td><td><span class="pill tag">${esc(x.tur)}</span><br>${esc(x.b)}<br><span class="hint">${esc(x.f||"")}${x.file?" · "+esc(x.file):""}</span></td><td class="n">${x.t!=null&&x.t!==""?tl(x.t):"—"}</td><td><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="ghost sm" data-doc="view" data-id="${x.id}">Görüntüle</button><button class="ghost sm dl" data-doc="dl" data-id="${x.id}">İndir</button></div></td></tr>`).join("")+'</tbody></table>'}
@@ -627,6 +634,7 @@ $("oBody").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if
   const m=e.target.closest("[data-mk]");if(m)return showReceipt(curOwner,m.dataset.mk);
   const cp=e.target.closest("[data-cp]");if(cp)return copy(cp.dataset.cp);
   if(e.target.closest("[data-payform]"))return payForm(curOwner);
+  if(e.target.closest("[data-pwchg]"))return pwChangeModal();
   if(e.target.closest("[data-duyall]"))return modal("Duyurular",'<div class="list">'+duyuruList([...S.duyuru].sort((a,b)=>a.d<b.d?1:-1))+'</div>');
   const tf=e.target.closest("[data-tfoto]");if(tf)return viewFile(tf.dataset.tfoto,"Talep fotoğrafı");
   if(e.target.closest("[data-inst]")&&installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;renderOwner()});return}
@@ -697,7 +705,7 @@ function renderAdmin(){
       <h3 style="margin-top:18px">Yayındaki belgeler</h3><div class="tbl">${docsTable()}</div>`;
     $("fB").onsubmit=async e=>{e.preventDefault();const t=$("bb").value.trim(),msg=$("bMsg");
       if(!t){msg.className="msg err";msg.textContent="Başlık yazın.";msg.hidden=false;return}
-      const f=$("bx").files[0],fid=await storeFile(f);S.docs.push({id:rnd(8),fid,d:$("bd").value.trim()||today(),tur:$("bt").value,b:t,f:$("bf").value.trim(),t:$("bu").value.trim()?parseMoney($("bu").value):null,file:f?f.name:""});save();
+      const f=$("bx").files[0],fid=await storeFile(f,"belge");if(f&&!fid)return;S.docs.push({id:rnd(8),fid,d:$("bd").value.trim()||today(),tur:$("bt").value,b:t,f:$("bf").value.trim(),t:$("bu").value.trim()?parseMoney($("bu").value):null,file:f?f.name:""});save();
       renderAdmin();toast("Belge yayınlandı")};
   }
   if(aTab==="toplu")renderBulk();
@@ -723,15 +731,17 @@ $("aBody").addEventListener("click",e=>{const gt=e.target.closest("[data-gotab]"
   if(act==="saveedit"){let k=trLow($("ekadi").value.trim()).replace(/\s+/g,"");if(!k)k="daire"+pad(n);
     if(!/^[a-z0-9._\-çğıöşü]{3,30}$/.test(k))return toast("Kullanıcı adı 3-30 karakter olmalı; harf, rakam, nokta, tire kullanın");
     for(let i=1;i<=N;i++)if(i!==n&&(trLow(kadiOf(i))===k||(/^daire0*\d+$/.test(k)&&parseNo(k)===i)))return toast("Bu kullanıcı adı daire "+i+" tarafından kullanılıyor");
-    if(k===ADMIN.u)return toast("Bu kullanıcı adı kullanılamaz");
+    if(k===ADMIN.u||k===trLow(S.adminU||""))return toast("Bu kullanıcı adı kullanılamaz");
     const pw=$("epw").value.trim();if(pw&&pw.length<6)return toast("Şifre en az 6 karakter olmalı");
     const sa=$("esad").value.trim(),st=$("estel").value.trim(),ha=$("ehad").value.trim(),ht=$("ehtel").value.trim();
     if(ha||ht){u.ad=ha;u.tel=ht;u.kiraci=sa;u.ktel=st}else{u.ad=sa;u.tel=st;u.kiraci="";u.ktel=""}
     u.kadi=k==="daire"+pad(n)?"":k;u.email=$("ee").value.trim().toLowerCase();u.hitap=$("ehit").value.trim();
+    if(pw&&MODE==="online"){save();renderAdmin();toast("Şifre kaydediliyor…");api("sifreBelirle",{n,p:pw}).then(j=>{if(!j.ok)return toast(j.hata||"Şifre kaydedilemedi");SHOWPW[n]=pw;u.hp=true;u.status="aktif";u.invite=null;save();showAdminStats();renderAdmin();toast("Daire "+n+" şifresi kaydedildi. Yeni şifreyi sakine iletin.")}).catch(er=>toast(er.message));return}
     if(pw){u.pass=pw;u.status="aktif";u.invite=null}
     save();showAdminStats();toast("Daire "+n+" bilgileri kaydedildi"+(pw?". Yeni şifreyi sakine iletin.":""));renderAdmin()}
-  if(act==="newinvite"){u.pass="";u.status="bekliyor";u.invite=rnd(10);save();showAdminStats();renderAdmin();toast("Yeni davet linki üretildi, eski şifre geçersiz")}
-  if(act==="lock"){u.status=u.status==="kilitli"?(u.pass?"aktif":"bekliyor"):"kilitli";save();showAdminStats();renderAdmin()}
+  if(act==="pwchg")return pwChangeModal();
+  if(act==="newinvite"){u.pass="";u.hp=false;delete SHOWPW[n];u.status="bekliyor";u.invite=rnd(10);save();showAdminStats();renderAdmin();toast("Yeni davet linki üretildi, eski şifre geçersiz")}
+  if(act==="lock"){u.status=u.status==="kilitli"?(hasPw(n)?"aktif":"bekliyor"):"kilitli";save();showAdminStats();renderAdmin()}
   if(act==="asowner"){oTab="ozet";showOwner(n);toast("Sakin görünümü. Yönetime dönmek için çıkış yapıp yeniden girin.")}
 });
 
@@ -812,7 +822,7 @@ function renderBulk(){
 const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open("asiyan-demo-files",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async put(id,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction("f","readwrite");t.objectStore("f").put(v,id);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},
   async get(id){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction("f").objectStore("f").get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}};
-async function storeFile(f){if(!f)return null;const id=rnd(12);try{await IDB.put(id,{name:f.name,type:f.type,blob:f});return id}catch(e){toast("Dosya bu tarayıcıda saklanamadı");return null}}
+async function storeFile(f,tur){if(!f)return null;if(MODE==="online"){try{return await onlineUpload(f,tur||"belge")}catch(e){toast(e.message||"Dosya yüklenemedi");return null}}const id=rnd(12);try{await IDB.put(id,{name:f.name,type:f.type,blob:f});return id}catch(e){toast("Dosya bu tarayıcıda saklanamadı");return null}}
 
 /* ---------- İndirme ---------- */
 let DL=null;
@@ -834,10 +844,10 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("modal").hidden)
 
 /* ---------- Belgeler: görüntüle / indir ---------- */
 async function docAction(act,id){const d=S.docs.find(x=>x.id===id);if(!d)return;
-  const rec=d.fid?await IDB.get(d.fid).catch(()=>null):null;
-  if(act==="dl"){if(!rec)return toast("Bu örnek belgenin dosyası yok. Belge ekleyip deneyin.");return saveFile(rec.name,rec.blob)}
+  const rec=await getFile(d.fid);
+  if(act==="dl"){if(!rec)return toast(MODE==="online"?"Bu belgenin dosyası yok.":"Bu örnek belgenin dosyası yok. Belge ekleyip deneyin.");return saveFile(rec.name,rec.blob)}
   let body=`<p class="hint" style="margin-top:0">${esc(d.tur)} · ${dd(d.d)}${d.f?" · "+esc(d.f):""}${d.t!=null&&d.t!==""?" · "+tl(d.t):""}</p>`;
-  if(!rec)body+=`<div class="msg info">Bu deneme kaydının dosyası yok. Yönetim panelinde "Belgeler" bölümünden PDF ya da fotoğraf yükleyip görüntülemeyi deneyebilirsiniz.</div>`;
+  if(!rec)body+=MODE==="online"?`<div class="msg info">Bu belgenin dosyası yüklenmemiş.</div>`:`<div class="msg info">Bu deneme kaydının dosyası yok. Yönetim panelinde "Belgeler" bölümünden PDF ya da fotoğraf yükleyip görüntülemeyi deneyebilirsiniz.</div>`;
   else{modal.url=URL.createObjectURL(rec.blob);const t=rec.type||"";
     body+=/^image\//.test(t)?`<img src="${modal.url}" alt="${esc(d.b)}" style="max-width:100%;border:1px solid var(--line);border-radius:8px">`:
       /pdf/.test(t)?`<iframe src="${modal.url}" title="${esc(d.b)}" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:8px"></iframe><p class="hint">PDF açılmazsa İndir'e basın.</p>`:
@@ -880,11 +890,11 @@ function anyDate(v){if(v instanceof Date)return v.getFullYear()+"-"+pad(v.getMon
 let dq="",listUp=null;
 const MQ=matchMedia("(max-width:860px)");MQ.addEventListener("change",()=>{if(who==="admin"&&aTab==="daire"&&openEdit)renderDaire()});
 function waBtn(tel,ad,txt){if(!String(tel||"").replace(/\D/g,"").length)return"";return `<a class="wa" target="_blank" rel="noopener" title="WhatsApp" href="https://wa.me/${waNum(tel)}?text=${encodeURIComponent(txt||("Merhaba "+(ad||"")+", Aşiyan Evleri yönetiminden yazıyorum. "))}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 12 12 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2s.2-1.1.1-1.2-.2-.2-.4-.3Z"/></svg>WhatsApp</a>`}
-function girisMsg(n){const u=S.users[n],sk=sakinOf(u);return u.invite?`Merhaba ${sk.ad||""}, Aşiyan Evleri sakin portalı için daire ${n} hesabınızı bu linkten oluşturabilirsiniz (tek kullanımlık): ${inviteUrl(n)}`:`Merhaba ${sk.ad||""}, Aşiyan Evleri sakin portalı giriş bilgileriniz: Kullanıcı adı: ${kadiOf(n)} · Şifre: ${u.pass} · Adres: ${baseUrl()}`}
+function girisMsg(n){const u=S.users[n],sk=sakinOf(u);return u.invite?`Merhaba ${sk.ad||""}, Aşiyan Evleri sakin portalı için daire ${n} hesabınızı bu linkten oluşturabilirsiniz (tek kullanımlık): ${inviteUrl(n)}`:`Merhaba ${sk.ad||""}, Aşiyan Evleri sakin portalı giriş bilgileriniz: Kullanıcı adı: ${kadiOf(n)} · Şifre: ${pwOf(n)} · Adres: ${baseUrl()}`}
 function editHtml(n,u,bal){const sk=sakinOf(u),sh=u.kiraci?{ad:u.ad,tel:u.tel}:{ad:"",tel:""};return `<div class="edit">
       <h3>Giriş bilgileri</h3>
       <div class="grid2"><div><label for="ekadi">Kullanıcı adı</label><input type="text" id="ekadi" autocomplete="off" autocapitalize="none" value="${esc(kadiOf(n))}"><div class="hint">Sakin bu adla ya da daire numarasıyla girer.</div></div>
-        <div><label for="epw">Yeni şifre</label><input type="text" id="epw" autocomplete="off" placeholder="Boş bırakılırsa değişmez"><div class="hint">${u.status==="aktif"?(u.pass?"Şu anki şifre: <b>"+esc(u.pass)+"</b>":"Hesap aktif"):"Hesap henüz açılmadı (davet bekliyor)"} · en az 6 karakter</div></div>
+        <div><label for="epw">Yeni şifre</label><input type="text" id="epw" autocomplete="off" placeholder="Boş bırakılırsa değişmez"><div class="hint">${u.status==="aktif"?(pwOf(n)?(MODE==="online"?"Yeni şifre: <b>":"Şu anki şifre: <b>")+esc(pwOf(n))+"</b>":MODE==="online"&&u.hp?"Şifre belirlenmiş (güvenlik için gösterilmez)":"Hesap aktif"):"Hesap henüz açılmadı (davet bekliyor)"} · en az 6 karakter</div></div>
         <div><label for="ee">E-posta (şifre sıfırlama için)</label><input type="email" id="ee" value="${esc(u.email)}"></div>
         <div><label for="ehit">Hitap (girişte görünür)</label><input type="text" id="ehit" value="${esc(u.hitap||"")}" placeholder="ör. ${esc(givenName(sk.ad)||"Ahmet")} Bey">
           <div class="row" style="gap:6px;margin-top:6px"><button class="ghost sm" data-act="hit" data-hit="Bey" data-n="${n}">… Bey</button><button class="ghost sm" data-act="hit" data-hit="Hanım" data-n="${n}">… Hanım</button><span class="hint">Şu an: ${esc(hitapOf(n))}</span></div></div></div>
@@ -892,7 +902,7 @@ function editHtml(n,u,bal){const sk=sakinOf(u),sh=u.kiraci?{ad:u.ad,tel:u.tel}:{
       <div class="grid2 tg"><div><label for="esad">Ad soyad</label><input type="text" id="esad" value="${esc(sk.ad)}"></div><div><label for="estel">Telefon</label><div class="telrow"><input type="text" id="estel" inputmode="tel" value="${esc(sk.tel)}">${waBtn(sk.tel,sk.ad)}</div></div></div>
       <h3>Daire sahibi <span class="hint" style="font-weight:400">· sahibi kendisi oturuyorsa boş bırakın</span></h3>
       <div class="grid2 tg"><div><label for="ehad">Ad soyad</label><input type="text" id="ehad" value="${esc(sh.ad)}"></div><div><label for="ehtel">Telefon</label><div class="telrow"><input type="text" id="ehtel" inputmode="tel" value="${esc(sh.tel)}">${waBtn(sh.tel,sh.ad)}</div></div></div>
-      <div class="row"><button class="primary sm" data-act="saveedit" data-n="${n}">Bilgileri kaydet</button>${sk.tel&&(u.invite||u.pass)?waBtn(sk.tel,sk.ad,girisMsg(n)).replace(">WhatsApp</a>",">"+(u.invite?"Davet linkini":"Giriş bilgilerini")+" WhatsApp ile gönder</a>"):""}</div>
+      <div class="row"><button class="primary sm" data-act="saveedit" data-n="${n}">Bilgileri kaydet</button>${sk.tel&&(u.invite||pwOf(n))?waBtn(sk.tel,sk.ad,girisMsg(n)).replace(">WhatsApp</a>",">"+(u.invite?"Davet linkini":"Giriş bilgilerini")+" WhatsApp ile gönder</a>"):""}</div>
       <h3 style="margin-top:6px">Bakiye güncelle</h3>
       <div class="grid2"><div><label for="bdt">İşlem</label><select id="bdt"><option value="borc">Borç ekle (tahakkuk)</option><option value="alacak">Alacak / ödeme düş</option><option value="devir">Devir bakiyesini bu tutara ayarla</option></select></div>
         <div><label for="bdtt">Tutar</label><input type="text" id="bdtt" inputmode="decimal" placeholder="ör. 1.250,00"></div><div><label for="bdta">Açıklama</label><input type="text" id="bdta" placeholder="ör. Geçmiş dönem farkı"></div></div>
@@ -905,7 +915,7 @@ function renderDaire(){
   const b=$("aBody");const q=trLow(dq.trim());
   const match=n=>{if(!q)return true;const u=S.users[n];return String(n)===q||pad(n)===q||[u.ad,u.tel,u.email,u.kiraci,u.ktel,u.kadi].some(v=>trLow(v).includes(q))};
   let h=`<div class="row" style="justify-content:space-between"><input type="text" id="dq" placeholder="Ara: daire no, ad, telefon" value="${esc(dq)}" style="max-width:300px">
-    <div class="row"><button class="ghost sm" data-act="listup">Excel ile toplu güncelle</button><button class="ghost sm" data-act="copyall">Davet linkleri</button><button class="ghost sm" data-act="reset">${MODE==="real"?"Dosyadaki verilere dön":"Demoyu sıfırla"}</button></div></div>`;
+    <div class="row"><button class="ghost sm" data-act="listup">Excel ile toplu güncelle</button><button class="ghost sm" data-act="copyall">Davet linkleri</button>${MODE==="online"?"":`<button class="ghost sm" data-act="reset">${MODE==="real"?"Dosyadaki verilere dön":"Demoyu sıfırla"}</button>`}</div></div>`;
   if(listUp)h+=listUpHtml();
   h+=`<div class="tbl"><table><thead><tr><th>Daire</th><th>Sakin (sahip)</th><th>Telefon</th><th>Portal</th><th class="n">Bakiye</th><th></th></tr></thead><tbody>`;
   for(let n=1;n<=N;n++){if(!match(n))continue;const u=S.users[n],bal=balance(n);
@@ -1174,9 +1184,15 @@ function payForm(n){const bal=Math.max(balance(n),0);
   $("fPay").onsubmit=async e=>{e.preventDefault();const t=parseMoney($("pyt").value),f=$("pyf").files[0];
     if(!(t>0)){$("pyE").textContent="Tutarı yazın.";$("pyE").hidden=false;return}
     if(!f){$("pyE").textContent="Dekontu ekleyin.";$("pyE").hidden=false;return}
-    const fid=await storeFile(f);S.bildirim.push({id:rnd(8),n,t,d:$("pyd").value||today(),tur:$("pyr").value,fid,fname:f.name,not:$("pyn").value.trim(),status:"bekliyor",at:today()});save();closeModal();renderOwner();toast("Bildiriminiz yönetime iletildi")}}
-async function viewFile(fid,title){const rec=fid?await IDB.get(fid).catch(()=>null):null;
-  if(!rec)return modal(title,'<div class="msg info">Dosya bu tarayıcıda bulunamadı.</div>');
+    const sb=$("fPay").querySelector("[type=submit]");sb.disabled=true;sb.textContent="Gönderiliyor…";
+    const fid=await storeFile(f,"dekont");
+    if(MODE==="online"){const fail=t=>{$("pyE").textContent=t;$("pyE").hidden=false;sb.disabled=false;sb.textContent="Yönetime gönder"};if(!fid)return fail("Dekont yüklenemedi, tekrar deneyin.");
+      const j=await api("bildirim",{x:{t,d:$("pyd").value||today(),tur:$("pyr").value,fid,fname:f.name,not:$("pyn").value.trim()}}).catch(er=>({ok:false,hata:er.message}));
+      if(!j.ok)return fail(j.hata||"Gönderilemedi");applyData(j);closeModal();renderOwner();toast("Bildiriminiz yönetime iletildi");return}
+    S.bildirim.push({id:rnd(8),n,t,d:$("pyd").value||today(),tur:$("pyr").value,fid,fname:f.name,not:$("pyn").value.trim(),status:"bekliyor",at:today()});save();closeModal();renderOwner();toast("Bildiriminiz yönetime iletildi")}}
+async function getFile(fid){if(!fid)return null;if(MODE==="online")return onlineFile(fid);return IDB.get(fid).catch(()=>null)}
+async function viewFile(fid,title){const rec=await getFile(fid);
+  if(!rec)return modal(title,`<div class="msg info">${MODE==="online"?"Dosya açılamadı.":"Dosya bu tarayıcıda bulunamadı."}</div>`);
   modal.url=URL.createObjectURL(rec.blob);const t=rec.type||"";
   modal(title,(/^image\//.test(t)?`<img src="${modal.url}" alt="" style="max-width:100%;border:1px solid var(--line);border-radius:8px">`:/pdf/.test(t)?`<iframe src="${modal.url}" title="Dekont" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:8px"></iframe>`:`<div class="msg info">${esc(rec.name)}</div>`)+`<div class="row" style="margin-top:12px"><button class="primary dl" id="mDl">İndir</button></div>`);
   const b=$("mDl");if(b)b.onclick=()=>saveFile(rec.name,rec.blob)}
@@ -1206,7 +1222,10 @@ function talepOwner(n){const L=S.talep.filter(x=>x.n===n).sort((a,b)=>a.d<b.d?1:
     <button class="primary" type="submit">Gönder</button></form></div>
     <div class="card"><h3>Taleplerim</h3><div class="list">${L.map(x=>`<div class="li"><div><div class="t">${esc(x.kat)} · ${dd(x.d)}</div><div style="font-size:14px">${esc(x.m)}</div>${x.yanit?`<div class="hint">Yönetim: ${esc(x.yanit)}</div>`:""}${x.fid?`<button class="linkbtn" style="font-size:13px" data-tfoto="${x.fid}">Fotoğraf</button>`:""}</div>${TST[x.status]}</div>`).join("")||'<p class="hint">Henüz talebiniz yok.</p>'}</div></div></div>`}
 function bindTalepOwner(n){$("fTal").onsubmit=async e=>{e.preventDefault();const m=$("tm").value.trim();if(!m)return toast("Açıklama yazın");
-  const f=$("tf").files[0],fid=await storeFile(f);S.talep.push({id:rnd(8),n,d:today(),kat:$("tk").value,m,fid,status:"yeni",yanit:""});save();renderOwner();toast("Talebiniz yönetime iletildi")}}
+  const f=$("tf").files[0],sb=$("fTal").querySelector("[type=submit]");sb.disabled=true;const fid=await storeFile(f,"talep");
+  if(MODE==="online"){if(f&&!fid){sb.disabled=false;return}const j=await api("talep",{x:{kat:$("tk").value,m,fid}}).catch(er=>({ok:false,hata:er.message}));sb.disabled=false;
+    if(!j.ok)return toast(j.hata||"Gönderilemedi");applyData(j);renderOwner();toast("Talebiniz yönetime iletildi");return}
+  S.talep.push({id:rnd(8),n,d:today(),kat:$("tk").value,m,fid,status:"yeni",yanit:""});save();renderOwner();toast("Talebiniz yönetime iletildi")}}
 let talF="acik";
 function renderTalepAdmin(b){const L=S.talep.filter(x=>talF==="tum"||x.status!=="bitti").sort((a,b)=>a.d<b.d?1:-1);
   b.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Talepler ve arızalar</h3><select id="tlf" style="width:auto"><option value="acik">Açık olanlar</option><option value="tum">Tümü</option></select></div>
@@ -1375,14 +1394,14 @@ function renderGider(){const b=$("aBody"),L=gFiltered(true),pend=S.giderPending.
     <div>${L.map(g=>hxItem(g,true)).join("")||'<p class="hint">Bu filtreye uyan gider yok.</p>'}</div>`;
   bindHarcama(b,renderGider);bindGKalem("gn_");bindGKalem("ge_");
   $("gNew").onclick=()=>{gForm=!gForm;renderGider();if(gForm)$("gn_t").focus()};
-  if($("fG"))$("fG").onsubmit=async e=>{e.preventDefault();const g=gRead("gn_");if(!g)return;const f=$("gn_x").files[0],fid=await storeFile(f);
+  if($("fG"))$("fG").onsubmit=async e=>{e.preventDefault();const g=gRead("gn_");if(!g)return;const f=$("gn_x").files[0],fid=await storeFile(f,"fatura");
     Object.assign(g,{id:rnd(6),src:"elle",fid:fid||null,file:f?f.name:""});S.gider.push(g);
     save();gForm=false;renderGider();toast("Gider eklendi")};
   b.querySelectorAll("[data-gedit]").forEach(x=>x.onclick=()=>{gEdit=gEdit===x.dataset.gedit?null:x.dataset.gedit;renderGider()});
   b.querySelectorAll("[data-gdel]").forEach(x=>x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}const g=S.gider.find(y=>y.id===x.dataset.gdel);
     if(g&&g.fp)S.bankSeen[g.fp]=S.bankSeen[g.fp]||"silindi";S.gider=S.gider.filter(y=>y.id!==x.dataset.gdel);save();renderGider();toast("Gider silindi")});
   b.querySelectorAll("[data-gsave]").forEach(fm=>fm.onsubmit=async e=>{e.preventDefault();const g=S.gider.find(y=>y.id===fm.dataset.gsave),v=gRead("ge_");if(!g||!v)return;
-    const f=$("ge_x").files[0];if(f){const fid=await storeFile(f);if(fid){v.fid=fid;v.file=f.name}}Object.assign(g,v);save();gEdit=null;renderGider();toast("Gider güncellendi")})}
+    const f=$("ge_x").files[0];if(f){const fid=await storeFile(f,"fatura");if(fid){v.fid=fid;v.file=f.name}}Object.assign(g,v);save();gEdit=null;renderGider();toast("Gider güncellendi")})}
 function harcamaOwner(){const L=gFiltered(false);return`<div class="seg">${[["liste","Harcamalar"],["ozet","Aylık gelir-gider"]].map(([k,l])=>`<button class="sm ${hSeg===k?"primary":"ghost"}" data-hseg="${k}">${l}</button>`).join("")}</div>`+
   (hSeg==="liste"?`<p class="hint" style="margin:0 0 10px">Sitenin tüm harcamaları kalem ve açıklamasıyla: faturalar, maaşlar, onarımlar ve banka masrafları. Kayıtları yönetim girer.</p>${harcamaFilters(false)}${harcamaSummary(L)}<div>${L.map(g=>hxItem(g,false)).join("")||'<p class="hint">Bu filtreye uyan harcama yok.</p>'}</div>`:giderView())}
 
@@ -1427,7 +1446,7 @@ function ledgerOf(n,stream){const R=(S.rows[n]||[]).filter(x=>rowTur(x)===stream
   return{B,credit:r2(credit),before,get:m=>B[m]||{aidat:0,isn:0,t:0,paid:0,lastD:"",kalan:0}}}
 function payStyle(totCol,paidCol,kalCols){return(ri,ci,c,r)=>{if(ci===paidCol&&r[paidCol]!==""&&r[paidCol]!=null){c.fill=xFill(r[paidCol]>=r[totCol]-0.004?XC.ok:XC.part)}
   if(kalCols.includes(ci)&&typeof r[ci]==="number"&&r[ci]>0.5)c.font={color:{argb:XC.bad},bold:true}}}
-function kasaEntries(){const E=[],pay={};
+function kasaEntries(){if(MODE==="online"&&SES&&SES.rol!=="admin")return (S.kasaE||[]).map(e=>Object.assign({},e));const E=[],pay={};
   for(let n=1;n<=N;n++)(S.rows[n]||[]).forEach(x=>{if(x.iade&&+x.t>0)E.push({d:x.d,tur:"Gider",cat:"Aidat + Isınma",k:"Aidat iadesi",kim:"Daire "+n,ne:"Aidat iadesi",sek:"Havale/EFT",g:0,c:+x.t,hm:0});if(x.k!=="Ödeme"||!(+x.o>0)||x.nk)return;const rt=rowTur(x),cat=rt==="ek"?"Demirbaş Ek Aidat":rt==="eski"?"Diğer Gelir":"Aidat + Isınma",key=x.d+"|"+cat,o=pay[key]||(pay[key]={d:x.d,cat,t:0,n:new Set()});o.t+=+x.o;o.n.add(n)});
   Object.values(pay).forEach(o=>E.push({d:o.d,tur:"Gelir",cat:o.cat,kim:"Akbank",ne:(o.cat==="Aidat + Isınma"?"Aidat + ısınma tahsilatı":o.cat==="Diğer Gelir"?"Eski dönem aidat borcu tahsilatı":"Demirbaş ek aidat tahsilatı")+" ("+o.n.size+" daire)",sek:"Havale/EFT",g:r2(o.t),c:0,hm:0}));
   S.gider.forEach(g=>E.push({d:g.d||g.p+"-01",tur:"Gider",cat:GKAT[g.k]||"Diğer Gider",k:g.k,kim:g.f||"",ne:g.k+(g.a?" · "+g.a:"")+(g.not?" · Yönetim notu: "+g.not:"")+(g.mk>0?` (${qty(g.mk)} ${g.br||""})`:""),sek:g.sek||"Havale/EFT",g:0,c:+g.t||0,hm:+g.hm||0}));
@@ -1583,7 +1602,7 @@ function bulkDlHtml(){const M=repMonths(),Y=[...new Set(M.map(m=>m.slice(0,4)))]
   <p class="hint" style="margin:4px 0 10px">Tek dosyada: Özet, Aidat Takibi (aidat, ısınma, ödenen, ödeme tarihi, kalan), Demirbaş ek aidat, Alacak verecek, Gelir Gider defteri, Masraflar (tüketim = tutar), Tüketim ve Ödemeler. Her ay sonunda indirip saklayın.</p>
   <div class="bdgrid"><div class="bdbox"><label for="bdm">Aylık rapor</label><div class="row" style="flex-wrap:nowrap;gap:6px"><select id="bdm">${M.map(m=>`<option value="${m}"${m===bdl.m?" selected":""}>${ayAd(m)}</option>`).join("")}</select><button class="primary sm dl" id="bdM">İndir</button></div></div>
     <div class="bdbox"><label for="bdy">Yıllık rapor</label><div class="row" style="flex-wrap:nowrap;gap:6px"><select id="bdy">${Y.map(y=>`<option${y===bdl.y?" selected":""}>${y}</option>`).join("")}</select><button class="primary sm dl" id="bdY">İndir</button></div></div>
-    <div class="bdbox"><label>Tam yedek</label><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="ghost sm dl" id="bdJ">Yedek al</button><label class="ghost sm filebtn" for="bdR">Geri yükle</label><input type="file" id="bdR" accept=".json,application/json" hidden></div></div></div>
+    <div class="bdbox"><label>Tam yedek</label><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="ghost sm dl" id="bdJ">Yedek al</button><label class="ghost sm filebtn" for="bdR">Geri yükle</label><input type="file" id="bdR" accept=".json,application/json" hidden></div></div>${MODE==="online"?`<div class="bdbox"><label>Yönetim hesabı</label><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="ghost sm" data-act="pwchg">Şifreyi değiştir</button></div></div>`:""}</div>
   ${bdl.restore?`<div class="msg ${bdl.restore.err?"err":"info"}" style="margin-top:10px">${bdl.restore.err?esc(bdl.restore.err):`${esc(bdl.restore.name)}: ${bdl.restore.tarih?dd(bdl.restore.tarih)+" tarihli yedek, ":""}${bdl.restore.ok} daire. Yüklerseniz bu tarayıcıdaki mevcut veriler yedekteki hâliyle değişir. <div class="row" style="margin-top:8px"><button class="primary sm" id="bdRok">Yedeği yükle</button><button class="ghost sm" id="bdRno">Vazgeç</button></div>`}</div>`:""}</div>`}
 function bindBulkDl(){if(!$("bdM"))return;$("bdm").onchange=e=>bdl.m=e.target.value;$("bdy").onchange=e=>bdl.y=e.target.value;
   $("bdM").onclick=e=>dlWorkbook(buildMonthly,bdl.m,`asiyan-aylik-rapor-${bdl.m}.xlsx`,e.currentTarget);
@@ -1591,9 +1610,136 @@ function bindBulkDl(){if(!$("bdM"))return;$("bdm").onchange=e=>bdl.m=e.target.va
   $("bdJ").onclick=()=>saveFile(`asiyan-yedek-${today()}.json`,new Blob([JSON.stringify({tur:"asiyan-portal-yedek",surum:1,tarih:today(),veri:S})],{type:"application/json"}));
   $("bdR").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text()),v=o&&o.veri;if(!v||!v.users||!v.rows)throw new Error("Bu dosya portal yedeği değil.");
     bdl.restore={name:f.name,tarih:o.tarih,ok:Object.keys(v.users).length,data:v}}catch(err){bdl.restore={err:err.message||"Dosya okunamadı"}}renderRapor()};
-  if($("bdRok"))$("bdRok").onclick=()=>{S=bdl.restore.data;save();bdl.restore=null;showAdmin();toast("Yedek yüklendi")};
+  if($("bdRok"))$("bdRok").onclick=()=>{S=bdl.restore.data;prep();save();bdl.restore=null;showAdmin();toast("Yedek yüklendi")};
   if($("bdRno"))$("bdRno").onclick=()=>{bdl.restore=null;renderRapor()}}
 
-route();
+/* ---------- Çevrimiçi mod: Google Drive sunucusu ---------- */
+function emptyState(){const s={users:{},rows:{},tuk:{},docs:[],gider:[],duyuru:[],talep:[],bildirim:[],resets:{},maps:{},bankMap:{},sms:[],aidat:5000,ek:5000,haric:[],kasaE:[]};
+  for(let n=1;n<=N;n++){s.users[n]={};s.rows[n]=[];s.tuk[n]=[]}return s}
+const pwOf=n=>MODE==="online"?(SHOWPW[n]||""):((S.users[n]||{}).pass||"");
+const hasPw=n=>MODE==="online"?!!((S.users[n]||{}).hp||SHOWPW[n]):!!(S.users[n]||{}).pass;
+async function api(op,p){let r,j;
+  try{r=await fetch(API,{method:"POST",body:JSON.stringify(Object.assign({op,tok:SES?SES.tok:undefined},p||{}))})}catch(e){throw new Error("Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.")}
+  try{j=await r.json()}catch(e){throw new Error("Sunucudan beklenmeyen yanıt geldi ("+r.status+").")}
+  if(!j.ok&&j.kod==="oturum"&&SES){sesEnd(j.hata);throw new Error(j.hata)}
+  return j}
+function sesSet(j){SES={tok:j.tok,rol:j.rol,n:j.n||0};try{localStorage.setItem(SES_KEY,JSON.stringify(SES))}catch(e){}}
+function sesClear(){SES=null;try{localStorage.removeItem(SES_KEY)}catch(e){}}
+function sesEnd(msg){clearInterval(POLL);sesClear();who=null;curOwner=null;S=emptyState();prep();SHOWPW={};Object.assign(SYNC,{dirty:false,busy:false,err:"",js:""});clearTimeout(SYNC.t);
+  closeModal();if(location.hash)history.replaceState(null,"",baseUrl());view("vLogin");syncUI();loginMsg(msg||"",msg?"err":"")}
+function loginMsg(t,cls){const e=$("lErr");e.textContent=t;e.className="msg "+(cls||"err");e.hidden=!t}
+function applyData(j){S=j.veri||emptyState();prep();SYNC.v=j.v||0;SYNC.iv=j.iv||0;SYNC.ts=j.ts||0;SYNC.dirty=false;
+  if(j.rol==="admin")SYNC.js=JSON.stringify(S);else try{S.hideInstall=localStorage.getItem("asiyan-kur-gizle")==="1"}catch(e){}}
+function enterApp(j){sesSet(j);applyData(j);loginMsg("");
+  if(j.rol==="admin"){who="admin";showAdmin();if(JSON.stringify(kasaPublic())!==JSON.stringify(S.kasaE||[]))onlineSave()}else{who=j.n;oTab="ozet";showOwner(j.n)}
+  syncUI();clearInterval(POLL);POLL=setInterval(poll,60000)}
+function onlineMode(){document.body.classList.add("realmode");if($("unlockBox"))$("unlockBox").hidden=true;
+  const af=document.querySelector("#vLogin .after");if(af)af.hidden=true;$("lu").placeholder="Kullanıcı adı ya da daire no";
+  const lb=document.querySelector('label[for="lu"]');if(lb)lb.textContent="Kullanıcı adı";syncUI()}
+function syncUI(){const ds=$("demoStrip");if(!ds||MODE!=="online")return;if(!SES||SES.rol!=="admin"){ds.hidden=true;return}ds.hidden=false;
+  const st=SYNC.busy?"Kaydediliyor…":SYNC.err?"Kaydedilemedi, tekrar denenecek":SYNC.dirty?"Kaydedilecek…":"Tüm değişiklikler kaydedildi";
+  ds.classList.toggle("syncerr",!!SYNC.err);ds.innerHTML=`Yönetim · veriler Google Drive'da<span class="dl1"> · ${esc(st)}${SYNC.err?" ("+esc(SYNC.err)+")":""}</span><span class="dm1"> · ${esc(st)}</span>`}
+function onlineSave(){SYNC.dirty=true;syncUI();clearTimeout(SYNC.t);SYNC.t=setTimeout(onlinePush,900)}
+const kasaPublic=()=>kasaEntries().map(e=>({d:e.d,tur:e.tur,cat:e.cat,k:e.k||"",g:e.g,c:e.c,hm:e.hm}));
+async function onlinePush(){clearTimeout(SYNC.t);if(!SES||SES.rol!=="admin"||!SYNC.dirty)return;if(SYNC.busy){SYNC.again=true;return}
+  S.kasaE=kasaPublic();const js=JSON.stringify(S);if(js===SYNC.js){SYNC.dirty=false;SYNC.err="";syncUI();return}
+  SYNC.busy=true;SYNC.dirty=false;syncUI();
+  try{const veri=JSON.parse(js);veri._ayna=aynaTables();
+    const j=await api("kaydet",{veri,base:SYNC.v,ts:SYNC.ts,ayna:true});
+    if(!j.ok){if(j.kod==="cakisma"){SYNC.err="";SYNC.busy=false;await onlineReload();toast("Başka bir yönetici bu arada kaydetti. En güncel veriler yüklendi, son değişikliğinizi kontrol edin.");return}throw new Error(j.hata||"Kaydedilemedi")}
+    SYNC.v=j.v;SYNC.ts=j.ts;SYNC.js=js;SYNC.err="";
+    if(j.veri&&mergeInbox(j.veri))onlineSave();
+  }catch(e){if(SES){SYNC.dirty=true;SYNC.err=e.message||"Bağlantı hatası";clearTimeout(SYNC.t);SYNC.t=setTimeout(onlinePush,15000)}}
+  finally{SYNC.busy=false;syncUI();if(SYNC.again){SYNC.again=false;if(SYNC.dirty)onlinePush()}}}
+/* Yönetim kaydederken sakinlerden gelen yeni bildirim/talep ve hesap açılışları */
+function mergeInbox(v){let ch=false;
+  ["bildirim","talep"].forEach(k=>{const ids=new Set((S[k]||[]).map(x=>x.id));(v[k]||[]).forEach(x=>{if(!ids.has(x.id)){(S[k]=S[k]||[]).push(x);ch=true}})});
+  Object.keys(v.users||{}).forEach(n=>{const a=v.users[n],u=S.users[n];if(a&&u&&(a.uts||0)>(u.uts||0)){["email","status","invite","uts","hp"].forEach(f=>u[f]=a[f]);ch=true}});
+  if(ch&&who==="admin"){updBadges();showAdminStats();if(canRefresh())renderAdmin();toast("Sakinlerden yeni kayıt geldi")}return ch}
+function canRefresh(){const a=document.activeElement;return $("modal").hidden&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest("#aBody,#oBody"))}
+async function onlineReload(){const j=await api("veri");if(!j.ok)throw new Error(j.hata||"Veriler alınamadı");applyData(j);
+  if(who==="admin"){showAdminStats();updBadges();renderAdmin()}else if(who)renderOwner();syncUI()}
+async function poll(){if(!SES||document.hidden||SYNC.busy||SYNC.dirty)return;
+  try{const j=await api("yokla");if(!j.ok||!canRefresh())return;
+    if(j.v!==SYNC.v||(SES.rol==="admin"&&j.iv!==SYNC.iv)){await onlineReload();if(SES.rol==="admin")toast("Veriler güncellendi")}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&MODE==="online")poll()});
+window.addEventListener("beforeunload",e=>{if(MODE==="online"&&(SYNC.dirty||SYNC.busy)){e.preventDefault();e.returnValue=""}});
+async function onlineLogin(){const u=$("lu").value.trim(),p=$("lp").value;if(!u||!p)return loginMsg("Kullanıcı adını ve şifreyi yazın.");
+  const btn=$("fLogin").querySelector("[type=submit]"),old=btn.textContent;btn.disabled=true;btn.textContent="Giriş yapılıyor…";loginMsg("");
+  try{const j=await api("giris",{u,p,url:baseUrl()});if(!j.ok)return loginMsg(j.hata||"Giriş yapılamadı.");$("lp").value="";enterApp(j)}
+  catch(e){loginMsg(e.message)}finally{btn.disabled=false;btn.textContent=old}}
+async function onlineLogout(){if(SYNC.dirty||SYNC.busy){toast("Son değişiklikler kaydediliyor…");if(!SYNC.busy)await onlinePush();for(let k=0;SYNC.busy&&k<60;k++)await new Promise(r=>setTimeout(r,250))}
+  if(SES)api("cikis").catch(()=>{});sesEnd()}
+async function onlineBoot(){onlineMode();try{[KEY_R,KEY_RE].forEach(k=>localStorage.removeItem(k))}catch(e){}
+  if(onlineRoute())return;
+  let s=null;try{s=JSON.parse(localStorage.getItem(SES_KEY)||"null")}catch(e){}
+  view("vLogin");if(!s||!s.tok)return;
+  SES=s;loginMsg("Veriler yükleniyor…","info");$("fLogin").querySelector("[type=submit]").disabled=true;
+  try{const j=await api("veri");if(j.ok)return enterApp(Object.assign(j,{tok:s.tok}));loginMsg(j.hata||"")}
+  catch(e){if(SES)loginMsg(e.message+" Sayfayı yenileyip tekrar deneyin.")}
+  finally{$("fLogin").querySelector("[type=submit]").disabled=false}}
+function onlineRoute(){const h=decodeURIComponent(location.hash.slice(1));let m=h.match(/^davet-(\d{2})-([a-z0-9]+)$/);
+  if(m){const n=+m[1],tok=m[2];linkCheck("davetBilgi",{n,davet:tok},j=>{inv={n,kind:"davet",tok};$("invTitle").textContent="Daire "+n+" · Hesabınızı oluşturun";$("ie").value=j.email||"";$("ie").disabled=false;view("vInvite")},
+    "Bu davet linki daha önce kullanılmış ya da yenilenmiş. Yeni link için yönetime başvurun.");return true}
+  m=h.match(/^sifirla-([a-z0-9]+)$/);
+  if(m){const kod=m[1];linkCheck("sifirlaBilgi",{kod},j=>{inv={n:j.n,kind:"sifirla",tok:kod};$("invTitle").textContent="Daire "+j.n+" · Yeni şifre belirleyin";$("ie").value=j.email||"";$("ie").disabled=true;view("vInvite")},
+    "Bu sıfırlama linki kullanılmış ya da süresi (1 saat) dolmuş. Yeniden sıfırlama isteyebilirsiniz.");return true}
+  if(/^kurulum(-[A-Za-z0-9_-]+)?$/.test(h)){view("vLogin");setupForm(h.slice(8));return true}
+  return false}
+async function linkCheck(op,p,ok,bad){view("vLogin");loginMsg("Link kontrol ediliyor…","info");
+  try{const j=await api(op,p);loginMsg("");if(j.ok)return ok(j);$("badText").textContent=bad}catch(e){loginMsg("");$("badText").textContent=e.message}view("vBadLink")}
+async function onlineInvite(em,p){const btn=$("fInvite").querySelector("[type=submit]");btn.disabled=true;$("iErr").hidden=true;
+  try{const j=inv.kind==="davet"?await api("davet",{n:inv.n,davet:inv.tok,email:em,p}):await api("sifirla",{kod:inv.tok,p});
+    if(!j.ok){$("iErr").textContent=j.hata||"Kaydedilemedi";$("iErr").hidden=false;return}
+    $("ip1").value=$("ip2").value="";inv=null;history.replaceState(null,"",baseUrl());enterApp(j);toast("Şifreniz kaydedildi")}
+  catch(e){$("iErr").textContent=e.message;$("iErr").hidden=false}finally{btn.disabled=false}}
+async function onlineForgot(){const u=$("fu").value.trim(),em=$("fe").value.trim().toLowerCase();$("fErr").hidden=$("fOk").hidden=true;
+  if(!u||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){$("fErr").textContent="Kullanıcı adınızı (ya da daire numaranızı) ve kayıtlı e-posta adresinizi yazın.";$("fErr").hidden=false;return}
+  try{await api("unuttum",{u,email:em});$("fOk").textContent="Bilgiler kayıtlarımızla eşleşiyorsa "+em+" adresine 1 saat geçerli bir şifre sıfırlama linki gönderdik. Gelen kutunuza ve spam klasörüne bakın.";$("fOk").hidden=false}
+  catch(e){$("fErr").textContent=e.message;$("fErr").hidden=false}}
+function pwChangeModal(){modal("Şifre değiştir",`<form id="fPw" class="form"><div><label for="pwo">Mevcut şifre</label><input type="password" id="pwo" autocomplete="current-password"></div>
+  <div><label for="pwn">Yeni şifre (en az 8 karakter)</label><input type="password" id="pwn" autocomplete="new-password"></div><div><label for="pwn2">Yeni şifre tekrar</label><input type="password" id="pwn2" autocomplete="new-password"></div>
+  <div class="msg err" id="pwE" hidden></div><button class="primary" type="submit">Şifreyi değiştir</button></form>`);
+  $("fPw").onsubmit=async e=>{e.preventDefault();const er=t=>{$("pwE").textContent=t;$("pwE").hidden=false},b=$("pwn").value;
+    if(b.length<8)return er("Yeni şifre en az 8 karakter olmalı.");if(b!==$("pwn2").value)return er("Yeni şifreler aynı değil.");
+    try{const j=await api("sifreDegistir",{eski:$("pwo").value,yeni:b});if(!j.ok)return er(j.hata||"Değiştirilemedi");closeModal();toast("Şifreniz değiştirildi")}catch(x){er(x.message)}}}
+/* Dosyalar Drive'a yüklenir; büyük fotoğraflar yüklemeden önce küçültülür */
+const FCACHE={};
+async function shrinkImage(f){if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size<1.5e6||typeof createImageBitmap!=="function")return f;
+  try{const bm=await createImageBitmap(f),sc=Math.min(1,2200/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);
+    c.getContext("2d").drawImage(bm,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.85));if(b&&b.size<f.size)return new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"})}catch(e){}return f}
+async function onlineUpload(f,tur){f=await shrinkImage(f);if(f.size>14e6)throw new Error("Dosya 14 MB'tan büyük olamaz.");
+  toast("Dosya yükleniyor…");const j=await api("yukle",{tur,ad:f.name,mime:f.type||"application/octet-stream",b64:b64e(await f.arrayBuffer())});
+  if(!j.ok)throw new Error(j.hata||"Dosya yüklenemedi");FCACHE[j.fid]={name:f.name,type:f.type,blob:f};return j.fid}
+async function onlineFile(fid){if(FCACHE[fid])return FCACHE[fid];toast("Dosya açılıyor…");
+  try{const j=await api("dosya",{fid});if(!j.ok){toast(j.hata||"Dosya açılamadı");return null}return FCACHE[fid]={name:j.ad,type:j.mime,blob:new Blob([b64d(j.b64)],{type:j.mime})}}catch(e){toast(e.message);return null}}
+/* E-tablodaki okunabilir kopya (yalnız yönetim görür) */
+function aynaTables(){const D=[["Daire No","Daire sahibi","Sahip telefonu","Sakin (kiracı)","Sakin telefonu","Kullanıcı adı","E-posta","Hesap durumu","Aidat + ısınma borcu",EK+" borcu","Eski dönem borcu","Toplam"]];
+  for(let n=1;n<=N;n++){const u=S.users[n]||{},a=balanceBy(n,"aidat"),e=balanceBy(n,"ek"),o=balanceBy(n,"eski");D.push([n,u.ad||"",u.tel||"",u.kiraci||"",u.ktel||"",kadiOf(n),u.email||"",u.status==="aktif"?"Aktif":u.status==="kilitli"?"Kilitli":"Davet bekliyor",a,e,o,r2(a+e+o)])}
+  const H=[["Daire No","Tarih","Kalem","Ödeme türü","Açıklama","Tahakkuk","Ödeme","Not"]];
+  for(let n=1;n<=N;n++)[...(S.rows[n]||[])].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0).forEach(x=>H.push([n,x.d||"",x.k||"",x.k==="Ödeme"?(TUR_OD[x.tur]||TUR_OD[rowTur(x)]||""):"",x.a||"",+x.t||0,+x.o||0,x.nk?"Kasaya girmedi":x.bk?"Banka dökümü":""]));
+  const G=[["Dönem","Tarih","Kalem","Alıcı / firma","Açıklama (sakinler görür)","Yönetim notu","Tutar","Havale masrafı","Tüketim","Birim","Ödeme şekli"]];
+  [...S.gider].sort((a,b)=>(a.d||a.p||"")<(b.d||b.p||"")?-1:1).forEach(g=>G.push([g.p||"",g.d||"",g.k||"",g.f||"",g.a||"",g.not||"",+g.t||0,+g.hm||0,g.mk>0?+g.mk:"",g.mk>0?g.br||"":"",g.sek||""]));
+  const K=[["Tarih","Tür","Kategori","Gönderen / alıcı","Ne için","Gelir","Gider","Havale masrafı","Bakiye"]];let run=r2(+S.kasa0||0);K.push(["","Devreden","","","Açılış bakiyesi","","","",run]);
+  kasaEntries().forEach(e=>{run=r2(run+e.g-e.c-e.hm);K.push([e.d,e.tur,e.cat,e.kim||"",e.ne||"",e.g||"",e.c||"",e.hm||"",run])});
+  return{"Daireler":D,"Hareketler":H,"Giderler":G,"Gelir Gider":K}}
+/* İlk kurulum (yalnızca #kurulum adresiyle açılır, sunucu bir kez kabul eder) */
+async function setupData(k){const o=await (await fetch("kurulum-verisi.json",{cache:"no-store"})).json(),raw=b64d(k.replace(/-/g,"+").replace(/_/g,"/"));
+  const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);return decJson(key,o.i,o.c)}
+async function setupForm(k){let kurulu=false,pre=null;loginMsg("Kurulum hazırlanıyor…","info");try{kurulu=(await api("durum")).kurulu}catch(e){return loginMsg(e.message)}
+  if(kurulu)return loginMsg("Kurulum daha önce yapılmış. Yönetim hesabıyla giriş yapın.","info");
+  if(k)try{pre=await setupData(k);if(!pre.users||!pre.rows)pre=null}catch(e){pre=null}loginMsg("");
+  modal("Portal kurulumu",`<form id="fSetup" class="form"><p class="hint" style="margin:0">Yönetim hesabını oluşturun ve başlangıç verisini (.json yedek dosyası) seçin. Bu işlem bir kez yapılır.</p>
+    <div><label for="su">Yönetim kullanıcı adı</label><input type="text" id="su" value="yonetim" autocapitalize="none"></div>
+    <div><label for="sp1">Şifre (en az 8 karakter)</label><input type="password" id="sp1" autocomplete="new-password"></div><div><label for="sp2">Şifre tekrar</label><input type="password" id="sp2" autocomplete="new-password"></div>
+    ${pre?`<div class="msg ok">Başlangıç verisi hazır: ${Object.keys(pre.users).length} daire, ${pre.gider.length} gider, ${dd(String(pre.finV||"").slice(0,10))} itibarıyla.</div>`:`<div><label for="sf">Başlangıç verisi</label>${fileIn("sf",".json,application/json")}</div>`}<div class="msg err" id="sE" hidden></div><button class="primary" type="submit">Kurulumu tamamla</button></form>`);
+  $("fSetup").onsubmit=async e=>{e.preventDefault();const er=t=>{$("sE").textContent=t;$("sE").hidden=false},u=$("su").value.trim(),p=$("sp1").value,f=pre?null:$("sf").files[0];
+    if(p.length<8)return er("Şifre en az 8 karakter olmalı.");if(p!==$("sp2").value)return er("Şifreler aynı değil.");if(!pre&&!f)return er("Başlangıç verisi dosyasını seçin.");
+    let v=pre;if(!v)try{const o=JSON.parse(await f.text());v=o&&o.veri||o;if(!v.users||!v.rows)throw 0}catch(x){return er("Bu dosya portal verisi değil.")}
+    v.adminU=u;const sb=$("fSetup").querySelector("[type=submit]");sb.disabled=true;sb.textContent="Kuruluyor…";
+    try{const j=await api("kurulum",{u,p,veri:v,url:baseUrl()});if(!j.ok)return er(j.hata||"Kurulum yapılamadı");closeModal();history.replaceState(null,"",baseUrl());enterApp(j);onlineSave();toast("Kurulum tamamlandı")}
+    catch(x){er(x.message)}finally{sb.disabled=false;sb.textContent="Kurulumu tamamla"}}}
+
+if(MODE==="online")onlineBoot();else route();
 </script>
 </body></html>
