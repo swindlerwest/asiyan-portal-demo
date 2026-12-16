@@ -582,7 +582,7 @@ function ownerHome(n){
     <div class="split"><div><small>Aidat + ısınma borcu</small><b>${tl(ba)}</b></div><div><small>${EK} borcu</small><b>${tl(be)}</b></div>${Math.abs(bo)>0.004?`<div><small>Eski dönem borcu</small><b>${tl(bo)}</b></div>`:""}<div><small>Son ödeme</small><b>${lp?dd(lp.d)+" · "+tl(lp.o):"—"}</b></div></div>
     <div class="row" style="justify-content:space-between"><span style="font-size:13px;color:#DCE6FF">Bu ay tahakkuk: <b style="color:#fff">${tl(month)}</b></span><button class="whitebtn sm" data-go="aidat">Aidat dökümünü gör</button></div>
   </div>
-  ${installCard()}${payCard(n)}${duyuruCard()}
+  ${installCard()}${pushCard()}${payCard(n)}${duyuruCard()}
   <div class="cols">
     <div class="card"><div class="cardhead"><h3>Son hareketler</h3><button class="linkbtn" data-go="aidat">Tümü</button></div><div class="list">${recent.map(x=>`<div class="li"><div><div class="t">${esc(x.k==="Ödeme"?(TUR_OD[x.tur]||"Aidat")+" ödemesi":x.k)}</div><div class="hint">${dd(x.d)} · ${esc(x.a)}</div></div><div class="amt ${+x.o?"plus":""}">${+x.o?"+"+tl(x.o):tl(x.t)}</div></div>`).join("")||'<p class="hint">Henüz hareket yok.</p>'}</div></div>
     <div class="card"><div class="cardhead"><h3>Son belgeler</h3><button class="linkbtn" data-go="belge">Tümü</button></div><div class="list">${docs.map(x=>`<div class="li"><div><span class="pill tag">${esc(x.tur)}</span><div class="t" style="margin-top:4px">${esc(x.b)}</div><div class="hint">${dd(x.d)}${x.f?" · "+esc(x.f):""} · <button class="linkbtn" style="font-size:13px" data-doc="view" data-id="${x.id}">Görüntüle</button></div></div><div class="amt">${x.t!=null&&x.t!==""?tl(x.t):""}</div></div>`).join("")||'<p class="hint">Henüz belge yok.</p>'}</div></div>
@@ -1205,12 +1205,13 @@ function duyuruCard(){const L=[...S.duyuru].sort((a,b)=>a.d<b.d?1:-1);if(!L.leng
 function renderDuy(b){b.innerHTML=`<form id="fDuy" class="form"><h3>Duyuru yayınla</h3>
     <div><label for="dyb">Başlık</label><input type="text" id="dyb" placeholder="ör. Su kesintisi"></div>
     <div><label for="dym">Metin</label><textarea id="dym" rows="3" style="width:100%;font:inherit;padding:10px 12px;border:1px solid #B9C3D0;border-radius:8px"></textarea></div>
-    <label class="row" style="font-weight:400"><input type="checkbox" id="dyo"> Önemli olarak işaretle</label>
+    <label class="row" style="font-weight:400"><input type="checkbox" id="dyo"> Önemli olarak işaretle</label>${MODE==="online"?'<label class="row" style="font-weight:400"><input type="checkbox" id="dyp" checked> Telefon bildirimi olarak da gönder</label>':""}
     <div class="row"><button class="primary" type="submit">Yayınla</button><span class="hint">Tüm daireler giriş yapınca ana sayfada görür.</span></div></form>
     <h3 style="margin-top:18px">Yayındaki duyurular</h3><div class="list">${[...S.duyuru].sort((a,b)=>a.d<b.d?1:-1).map(x=>`<div class="li"><div><div class="t">${x.o?'<span class="pill bad">Önemli</span> ':""}${esc(x.b)}</div><div class="hint">${dd(x.d)} · ${esc(x.m)}</div></div>
       <div class="row" style="gap:6px;flex-wrap:nowrap"><a class="ghost sm btnlink" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("📢 "+x.b+"\n"+x.m+"\n— Aşiyan Evleri Yönetimi")}">WhatsApp'ta paylaş</a><button class="ghost sm" data-delduy="${x.id}">Sil</button></div></div>`).join("")||'<p class="hint">Duyuru yok.</p>'}</div>`;
   $("fDuy").onsubmit=e=>{e.preventDefault();const t=$("dyb").value.trim(),m=$("dym").value.trim();if(!t||!m)return toast("Başlık ve metin yazın");
-    S.duyuru.push({id:rnd(8),d:today(),b:t,m,o:$("dyo").checked});save();renderSms();toast("Duyuru yayınlandı")};
+    const imp=$("dyo").checked,ps=MODE==="online"&&$("dyp")&&$("dyp").checked;S.duyuru.push({id:rnd(8),d:today(),b:t,m,o:imp});save();renderSms();toast("Duyuru yayınlandı");
+    if(ps)pushSend("tum",(imp?"📢 ":"")+t,m).then(r=>toast("Duyuru bildirimi: "+r.msg)).catch(x=>toast("Bildirim gönderilemedi: "+x.message))};
   b.querySelectorAll("[data-delduy]").forEach(x=>x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}S.duyuru=S.duyuru.filter(d=>d.id!==x.dataset.delduy);save();renderSms()})}
 
 /* ---------- Arıza ve talepler ---------- */
@@ -1234,13 +1235,14 @@ function renderTalepAdmin(b){const L=S.talep.filter(x=>talF==="tum"||x.status!==
       <input type="text" data-tyn="${x.id}" placeholder="Sakine not" value="${esc(x.yanit)}"><button class="primary sm" data-tsv="${x.id}">Kaydet</button></div></div>`).join("")||'<p class="hint">Açık talep yok.</p>'}</div>`;
   $("tlf").value=talF;$("tlf").onchange=e=>{talF=e.target.value;renderSms()};
   b.querySelectorAll("[data-tfoto]").forEach(x=>x.onclick=()=>viewFile(x.dataset.tfoto,"Talep fotoğrafı"));
-  b.querySelectorAll("[data-tsv]").forEach(x=>x.onclick=()=>{const t=S.talep.find(y=>y.id===x.dataset.tsv);t.status=b.querySelector(`[data-tst="${t.id}"]`).value;t.yanit=b.querySelector(`[data-tyn="${t.id}"]`).value.trim();save();updBadges();renderSms();toast("Talep güncellendi")})}
+  b.querySelectorAll("[data-tsv]").forEach(x=>x.onclick=()=>{const t=S.talep.find(y=>y.id===x.dataset.tsv),eski=t.status+"|"+t.yanit;t.status=b.querySelector(`[data-tst="${t.id}"]`).value;t.yanit=b.querySelector(`[data-tyn="${t.id}"]`).value.trim();save();updBadges();renderSms();toast("Talep güncellendi");
+    if(eski!==t.status+"|"+t.yanit)pushSessiz("Talebiniz güncellendi",t.kat+": "+({yeni:"Alındı",yapiliyor:"Yapılıyor",bitti:"Tamamlandı"}[t.status]||"")+(t.yanit?" · "+t.yanit:""),t.n)})}
 
 /* ---------- Mesaj sekmesi: hatırlatma / duyuru / talep ---------- */
 let msgTab="hat";
 function renderSms(){const b=$("aBody");const open=S.talep.filter(x=>x.status==="yeni").length;
-  const seg=`<div class="seg">${[["hat","Aidat hatırlatma"],["duy","Duyurular"],["tal","Talepler"+(open?` (${open})`:"")]].map(([k,l])=>`<button class="sm ${msgTab===k?"primary":"ghost"}" data-mt="${k}">${l}</button>`).join("")}</div>`;
-  if(msgTab==="hat")renderHat();else if(msgTab==="duy")renderDuy(b);else renderTalepAdmin(b);
+  const seg=`<div class="seg">${[["hat","Aidat hatırlatma"],["duy","Duyurular"],...(MODE==="online"?[["bil","Telefon bildirimi"]]:[]),["tal","Talepler"+(open?` (${open})`:"")]].map(([k,l])=>`<button class="sm ${msgTab===k?"primary":"ghost"}" data-mt="${k}">${l}</button>`).join("")}</div>`;
+  if(msgTab==="hat")renderHat();else if(msgTab==="duy")renderDuy(b);else if(msgTab==="bil"&&MODE==="online")renderPush(b);else renderTalepAdmin(b);
   b.insertAdjacentHTML("afterbegin",seg);b.querySelectorAll("[data-mt]").forEach(x=>x.onclick=()=>{msgTab=x.dataset.mt;renderSms()})}
 
 /* ---------- Sakin ödeme bildirimleri (yönetim) ---------- */
@@ -1250,7 +1252,8 @@ function bildirimHtml(){const P=S.bildirim.filter(x=>x.status==="bekliyor");if(!
     <p class="hint" style="margin:6px 0 0">Onaylanan bildirim bakiyeden düşülür. Aynı havale sonra banka dökümünde gelirse otomatik olarak "zaten işlendi" diye atlanır.</p></div>`}
 function bindBildirim(b){b.querySelectorAll("[data-bv]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bv);viewFile(r.fid,"Dekont · Daire "+r.n)});
   b.querySelectorAll("[data-bok]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bok);r.status="onay";
-    S.rows[r.n].push({id:rnd(6),d:r.d,k:"Ödeme",tur:r.tur,a:(TUR_OD[r.tur]||"Aidat + ısınma")+" ödemesi · sakin bildirimi",t:0,o:r.t});save();updBadges();renderBank();toast("Daire "+r.n+" ödemesi onaylandı")});
+    S.rows[r.n].push({id:rnd(6),d:r.d,k:"Ödeme",tur:r.tur,a:(TUR_OD[r.tur]||"Aidat + ısınma")+" ödemesi · sakin bildirimi",t:0,o:r.t});save();updBadges();renderBank();toast("Daire "+r.n+" ödemesi onaylandı");
+    pushSessiz("Ödemeniz onaylandı",tl(r.t)+" tutarındaki ödemeniz hesabınıza işlendi. Güncel borcunuz: {borc}",r.n)});
   b.querySelectorAll("[data-bno]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bno);if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}r.status="red";r.cevap="Hesaba ulaşmadı, yönetimle görüşün";save();updBadges();renderBank()})}
 
 /* ---------- Hızlı ödeme (yönetim, telefon) ---------- */
@@ -1274,7 +1277,7 @@ function updBadges(){const set=(t,c)=>{const tab=$("aTabs").querySelector(`[data
 /* ---------- Telefona kurulum (PWA) ---------- */
 let installEvt=null;const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const inClaude=!!(window.claude&&typeof window.claude.use==="function");
-if(!inClaude){[["manifest","manifest.webmanifest"],["apple-touch-icon","icon-180.png"],["icon","icon-192.png"]].forEach(([r,h])=>{const l=document.createElement("link");l.rel=r;l.href=h;document.head.appendChild(l)});
+if(!inClaude){[["manifest","manifest.webmanifest"],["apple-touch-icon","icon-180.png"],["icon","icon-192.png"]].forEach(([r,h])=>{if(document.querySelector(`link[rel="${r}"]`))return;const l=document.createElement("link");l.rel=r;l.href=h;document.head.appendChild(l)});
   if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})}
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(who&&who!=="admin"&&oTab==="ozet")renderOwner()});
 function installCard(){if(inClaude||standalone()||S.hideInstall)return"";const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -1632,7 +1635,7 @@ function applyData(j){S=j.veri||emptyState();prep();SYNC.v=j.v||0;SYNC.iv=j.iv||
   if(j.rol==="admin")SYNC.js=JSON.stringify(S);else try{S.hideInstall=localStorage.getItem("asiyan-kur-gizle")==="1"}catch(e){}}
 function enterApp(j){sesSet(j);applyData(j);loginMsg("");
   if(j.rol==="admin"){who="admin";showAdmin();if(JSON.stringify(kasaPublic())!==JSON.stringify(S.kasaE||[]))onlineSave()}else{who=j.n;oTab="ozet";showOwner(j.n)}
-  syncUI();clearInterval(POLL);POLL=setInterval(poll,60000)}
+  syncUI();clearInterval(POLL);POLL=setInterval(poll,60000);pushInit()}
 function onlineMode(){document.body.classList.add("realmode");if($("unlockBox"))$("unlockBox").hidden=true;
   const af=document.querySelector("#vLogin .after");if(af)af.hidden=true;$("lu").placeholder="Kullanıcı adı ya da daire no";
   const lb=document.querySelector('label[for="lu"]');if(lb)lb.textContent="Kullanıcı adı";syncUI()}
@@ -1739,6 +1742,93 @@ async function setupForm(k){let kurulu=false,pre=null;loginMsg("Kurulum hazırla
     v.adminU=u;const sb=$("fSetup").querySelector("[type=submit]");sb.disabled=true;sb.textContent="Kuruluyor…";
     try{const j=await api("kurulum",{u,p,veri:v,url:baseUrl()});if(!j.ok)return er(j.hata||"Kurulum yapılamadı");closeModal();history.replaceState(null,"",baseUrl());enterApp(j);onlineSave();toast("Kurulum tamamlandı")}
     catch(x){er(x.message)}finally{sb.disabled=false;sb.textContent="Kurulumu tamamla"}}}
+
+/* ---------- Telefon bildirimleri (Web Push: iPhone ana ekran uygulaması, Android, bilgisayar) ---------- */
+let PUSH={state:"",pub:"",sub:null},VAPID=null;
+const pushOK=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const b64u=u=>b64e(u).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const b64uD=s=>{s=String(s).replace(/-/g,"+").replace(/_/g,"/");return b64d(s+"===".slice((s.length+3)%4))};
+const u8cat=(...a)=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let i=0;a.forEach(x=>{o.set(x,i);i+=x.length});return o};
+const utf8=s=>new TextEncoder().encode(s);
+async function hmac(k,d){const key=await crypto.subtle.importKey("raw",k,{name:"HMAC",hash:"SHA-256"},false,["sign"]);return new Uint8Array(await crypto.subtle.sign("HMAC",key,d))}
+/* RFC 8291 (aes128gcm): bildirim içeriği yalnızca alıcı cihazın açabileceği şekilde şifrelenir */
+async function wpEncrypt(sub,text){const ua=b64uD(sub.p256dh),auth=b64uD(sub.auth),one=new Uint8Array([1]);
+  const kp=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+  const as=new Uint8Array(await crypto.subtle.exportKey("raw",kp.publicKey));
+  const uk=await crypto.subtle.importKey("raw",ua,{name:"ECDH",namedCurve:"P-256"},false,[]);
+  const sh=new Uint8Array(await crypto.subtle.deriveBits({name:"ECDH",public:uk},kp.privateKey,256));
+  const ikm=await hmac(await hmac(auth,sh),u8cat(utf8("WebPush: info\0"),ua,as,one));
+  const salt=crypto.getRandomValues(new Uint8Array(16)),prk=await hmac(salt,ikm);
+  const cek=(await hmac(prk,u8cat(utf8("Content-Encoding: aes128gcm\0"),one))).slice(0,16),nonce=(await hmac(prk,u8cat(utf8("Content-Encoding: nonce\0"),one))).slice(0,12);
+  const key=await crypto.subtle.importKey("raw",cek,"AES-GCM",false,["encrypt"]);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce},key,u8cat(utf8(text),new Uint8Array([2]))));
+  return u8cat(salt,new Uint8Array([0,0,16,0,65]),as,ct)}
+async function vapidJwt(aud){const sub=location.protocol==="https:"?location.origin+location.pathname.replace(/[^/]*$/,""):"https://swindlerwest.github.io/asiyan-portal-demo/";
+  const h=b64u(utf8(JSON.stringify({typ:"JWT",alg:"ES256"}))),c=b64u(utf8(JSON.stringify({aud,exp:Math.floor(Date.now()/1000)+12*3600,sub})));
+  const sig=new Uint8Array(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},VAPID.key,utf8(h+"."+c)));return `vapid t=${h}.${c}.${b64u(sig)}, k=${VAPID.pub}`}
+async function vapidHazirla(){let j=await api("pushListe");if(!j.ok)throw new Error(j.hata||"Bildirim listesi alınamadı");
+  if(!j.pub||!j.jwk){const kp=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+    const pub=b64u(new Uint8Array(await crypto.subtle.exportKey("raw",kp.publicKey))),jwk=await crypto.subtle.exportKey("jwk",kp.privateKey);
+    const r=await api("pushAnahtar",{pub,jwk});if(!r.ok)throw new Error(r.hata);j=await api("pushListe")}
+  VAPID={pub:j.pub,key:await crypto.subtle.importKey("jwk",j.jwk,{name:"ECDSA",namedCurve:"P-256"},false,["sign"])};return j}
+async function swReg(){let r=await navigator.serviceWorker.getRegistration();if(!r)r=await navigator.serviceWorker.register("sw.js");return r}
+const subKey=s=>{try{return b64u(new Uint8Array(s.options.applicationServerKey))}catch(e){return""}};
+function cihazAd(){const u=navigator.userAgent;return(/iphone/i.test(u)?"iPhone":/ipad/i.test(u)?"iPad":/android/i.test(u)?"Android":/windows/i.test(u)?"Windows":/mac/i.test(u)?"Mac":"Cihaz")+(standalone()?" · uygulama":" · tarayıcı")}
+async function pushInit(){if(MODE!=="online"||!SES)return;
+  if(!pushOK()){PUSH.state=isIOS()&&!standalone()?"ios":"yok";return pushRender()}
+  if(Notification.permission==="denied"){PUSH.state="engel";return pushRender()}
+  try{const p=await api("pushPub");PUSH.pub=p.pub||"";if(!PUSH.pub&&SES.rol==="admin"){await vapidHazirla();PUSH.pub=VAPID.pub}
+    const s=await (await swReg()).pushManager.getSubscription();PUSH.sub=s;
+    if(s&&Notification.permission==="granted"&&subKey(s)===PUSH.pub){PUSH.state="acik";api("pushAbone",{sub:s.toJSON(),cihaz:cihazAd()}).catch(()=>{})}else PUSH.state="kapali"}
+  catch(e){PUSH.state="kapali"}pushRender()}
+function pushInner(){const st=PUSH.state;if(!st||st==="yok")return"";
+  if(st==="ios")return`<div><b>Telefon bildirimleri</b><div class="hint">iPhone'da bildirim almak için önce uygulamayı ana ekrana ekleyin: Safari'de Paylaş düğmesine, sonra "Ana Ekrana Ekle"ye dokunun. Ana ekrandaki Aşiyan simgesinden açıp giriş yapınca bildirimleri buradan açabilirsiniz (iOS 16.4 ve üstü).</div></div>`;
+  if(st==="engel")return`<div><b>Bildirim izni kapalı</b><div class="hint">${isIOS()?"Ayarlar > Bildirimler > Aşiyan bölümünden":"Tarayıcı ayarlarından bu siteye"} bildirim izni verin, sonra sayfayı yenileyin.</div></div>`;
+  if(st==="acik")return`<div><b>Bildirimler açık ✓</b><div class="hint">${SES&&SES.rol==="admin"?"Yönetim bildirimleri ve denemeler bu cihaza gelir.":"Duyurular, aidat hatırlatmaları ve ödeme onayları bu cihaza gelir."}</div></div><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost sm" data-pushoff="1">Kapat</button></div>`;
+  return`<div><b>Telefon bildirimleri</b><div class="hint">${SES&&SES.rol==="admin"?"Bu cihazı yönetim cihazı olarak kaydedin; deneme bildirimleri buraya gelir.":"Duyurular, aidat hatırlatmaları ve ödeme onayları telefonunuza bildirim olarak gelsin."}</div></div><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="primary sm" data-pushon="1">Bildirimleri aç</button></div>`}
+function pushRender(){const b=$("pushBox");if(!b)return;const h=pushInner();b.innerHTML=h;b.hidden=!h}
+const pushCard=()=>MODE==="online"?`<div class="card inst" id="pushBox"${pushInner()?"":" hidden"}>${pushInner()}</div>`:"";
+async function pushAc(){let perm;try{perm=await Notification.requestPermission()}catch(e){perm=Notification.permission}
+  if(perm!=="granted"){PUSH.state=perm==="denied"?"engel":"kapali";pushRender();return toast("Bildirim izni verilmedi")}
+  try{if(!PUSH.pub){const p=await api("pushPub");PUSH.pub=p.pub||"";if(!PUSH.pub&&SES.rol==="admin"){await vapidHazirla();PUSH.pub=VAPID.pub}}
+    if(!PUSH.pub)throw new Error("Yönetim bildirimleri henüz etkinleştirmedi.");
+    const reg=await swReg();let s=await reg.pushManager.getSubscription();if(s&&subKey(s)!==PUSH.pub){await s.unsubscribe();s=null}
+    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uD(PUSH.pub)});
+    const j=await api("pushAbone",{sub:s.toJSON(),cihaz:cihazAd()});if(!j.ok)throw new Error(j.hata);
+    PUSH.sub=s;PUSH.state="acik";toast("Bildirimler açıldı");if(SES.rol==="admin"&&$("pushAb"))pushListLoad()}catch(e){toast(e.message||"Bildirimler açılamadı")}pushRender()}
+async function pushKapat(){try{const s=await (await swReg()).pushManager.getSubscription();if(s){await api("pushSil",{endpoint:s.endpoint}).catch(()=>{});await s.unsubscribe()}}catch(e){}
+  PUSH.state="kapali";PUSH.sub=null;pushRender();toast("Bu cihazda bildirimler kapatıldı");if($("pushAb"))pushListLoad()}
+document.addEventListener("click",e=>{if(e.target.closest("[data-pushon]"))pushAc();else if(e.target.closest("[data-pushoff]"))pushKapat()});
+/* Yönetim: hedefe göre kişiye özel bildirim hazırlayıp gönderir */
+async function pushSend(target,title,body,n){const j=await vapidHazirla();let subs=j.aboneler||[];
+  if(target==="yonetim")subs=subs.filter(s=>s.rol==="admin");else{subs=subs.filter(s=>s.rol!=="admin");if(target==="daire")subs=subs.filter(s=>s.n===n);if(target==="borclu")subs=subs.filter(s=>balance(s.n)>0.5)}
+  if(!subs.length)return{gonderilen:0,toplam:0,msg:"Bu hedefte bildirimleri açmış cihaz yok."};
+  const aud={};for(const s of subs){const o=new URL(s.endpoint).origin;if(!aud[o])aud[o]=await vapidJwt(o)}
+  const items=[];for(const s of subs){const txt=String(body).replace(/\{no\}/g,s.n||"").replace(/\{borc\}/g,tl(Math.max(balance(s.n),0)));
+    items.push({id:s.id,vapid:aud[new URL(s.endpoint).origin],b64:b64e(await wpEncrypt(s,JSON.stringify({title,body:txt,url:"./",tag:"asiyan-"+Date.now()})))})}
+  const r=await api("pushGonder",{items});if(!r.ok)throw new Error(r.hata||"Gönderilemedi");
+  const fail=r.sonuc.filter(x=>x.kod>=300&&x.kod!==404&&x.kod!==410);
+  return{gonderilen:r.gonderilen,toplam:items.length,fail,msg:`${r.gonderilen} cihaza gönderildi`+(r.silinen?` · ${r.silinen} eski abonelik silindi`:"")+(fail.length?` · ${fail.length} hata (${fail[0].kod})`:"")}}
+const pushSessiz=(t,b,n)=>{if(MODE==="online"&&SES&&SES.rol==="admin")pushSend("daire",t,b,n).catch(()=>{})};
+async function pushListLoad(){try{const j=await vapidHazirla(),L=j.aboneler||[],d=L.filter(s=>s.rol!=="admin"),y=L.filter(s=>s.rol==="admin");
+  if($("pushAb"))$("pushAb").innerHTML=`Bildirim açan: <b>${new Set(d.map(s=>s.n)).size} daire</b> (${d.length} cihaz) · yönetim: <b>${y.length} cihaz</b>`+(d.length?`<br><span class="hint">Daireler: ${[...new Set(d.map(s=>s.n))].sort((a,b)=>a-b).join(", ")}</span>`:"")}
+  catch(e){if($("pushAb"))$("pushAb").textContent=e.message}}
+function renderPush(b){const tpl={tum:"",borclu:"Daire {no} için güncel borcunuz {borc}. Ödeme bilgileri uygulamanın ana sayfasında.",daire:"",yonetim:"Deneme bildirimi: Aşiyan Evleri bildirimleri çalışıyor."};
+  b.innerHTML=`<div class="card inst" id="pushBox" style="margin-bottom:14px"></div>
+  <form id="fPush" class="form"><h3>Telefon bildirimi gönder</h3><div class="hint" id="pushAb">Abone cihazlar yükleniyor…</div>
+    <div class="grid2"><div><label for="pht">Kime</label><select id="pht"><option value="tum">Bildirimleri açan tüm daireler</option><option value="borclu">Borcu olan daireler (kişiye özel tutarla)</option><option value="daire">Tek daire</option><option value="yonetim">Yönetim cihazları (deneme)</option></select></div>
+      <div id="phnW" hidden><label for="phn">Daire no</label><input type="number" id="phn" min="1" max="63" placeholder="ör. 23"></div></div>
+    <div><label for="phb">Başlık</label><input type="text" id="phb" value="Aşiyan Evleri"></div>
+    <div><label for="phm">Metin</label><textarea id="phm" rows="3" style="width:100%;font:inherit;padding:10px 12px;border:1px solid #B9C3D0;border-radius:8px"></textarea><div class="hint">{no} daire numarasına, {borc} o dairenin güncel borcuna dönüşür.</div></div>
+    <div class="msg" id="phR" hidden></div><div class="row"><button class="primary" type="submit">Gönder</button></div>
+    <p class="hint" style="margin:0">Bildirim yalnızca uygulamada "Bildirimleri aç" diyen cihazlara gider. iPhone'da uygulamanın ana ekrana eklenmiş olması gerekir.</p></form>`;
+  pushRender();pushListLoad();
+  $("pht").onchange=()=>{const v=$("pht").value;$("phnW").hidden=v!=="daire";const m=$("phm").value.trim();if(!m||Object.values(tpl).includes(m))$("phm").value=tpl[v]||""};
+  $("fPush").onsubmit=async e=>{e.preventDefault();const R=$("phR"),show=(t,c)=>{R.className="msg "+c;R.textContent=t;R.hidden=false},tg=$("pht").value,n=parseNo($("phn").value),t=$("phb").value.trim()||"Aşiyan Evleri",m=$("phm").value.trim();
+    if(!m)return show("Metni yazın.","err");if(tg==="daire"&&!n)return show("Daire numarasını yazın.","err");
+    const sb=$("fPush").querySelector("[type=submit]");sb.disabled=true;sb.textContent="Gönderiliyor…";
+    try{const r=await pushSend(tg,t,m,n);show(r.msg,r.gonderilen?"ok":"info")}catch(x){show(x.message,"err")}finally{sb.disabled=false;sb.textContent="Gönder"}}}
 
 if(MODE==="online")onlineBoot();else route();
 </script>
