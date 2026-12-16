@@ -1,5 +1,5 @@
 // Aşiyan Evleri: önce ağdan dener, bağlantı yoksa son kaydedilen sürümü açar; telefon bildirimlerini gösterir.
-const C="asiyan-v4",CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-180.png"];
+const C="asiyan-v5",CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-180.png","./icon-maskable-512.png","./badge-96.png","./favicon-32.png","./img/bina-960.webp","./img/bina.webp","./img/fiup-logo.webp","./img/fiup-maskot.webp"];
 // Bildirimin telefona ulaştığını / açıldığını yönetime bildirmek için (yalnızca imzalı bildirim kimliği gider)
 const API="https://script.google.com/macros/s/AKfycbzj2aC5lYaXTwm0O3IiD1RYQQHl8-pJPtia8LPfGmwBfnNW33fEDnWy-ZTlaJL4DgB9/exec";
 function iz(x,t){if(!x||!x.b||!x.s||!x.r)return Promise.resolve();
@@ -11,7 +11,7 @@ self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;
     .catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==="navigate"?caches.match("./index.html"):undefined))))});
 self.addEventListener("push",e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){d={body:e.data?e.data.text():""}}
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.title||"Aşiyan Evleri",{body:d.body||"",icon:"icon-192.png",badge:"icon-192.png",tag:d.tag||undefined,data:{url:d.url||"./",iz:d.iz||null}}),
+    self.registration.showNotification(d.title||"Aşiyan Evleri",{body:d.body||"",icon:"icon-192.png",badge:"badge-96.png",tag:d.tag||undefined,data:{url:d.url||"./",iz:d.iz||null}}),
     iz(d.iz,"u")]))});
 self.addEventListener("notificationclick",e=>{e.notification.close();const dt=e.notification.data||{},url=new URL(dt.url||"./",self.registration.scope).href;
   e.waitUntil(Promise.all([iz(dt.iz,"a"),
