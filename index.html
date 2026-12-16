@@ -3,7 +3,7 @@
 <meta name="claude:search" content="Bir apartman sitesi için aidat ve yönetim portalı denemesi. Daire sahipleri borcunu, aidat dökümünü ve makbuzlarını, tüketimini, sitenin aylık gelir-giderini ve ortak belgeleri görür; yönetim iletişim listesini, aidat ve ısınma hesaplamasını, WhatsApp ve SMS ile aidat hatırlatmayı, banka hareketlerini ve borç raporlarını yönetir. Beyaz yan menülü, mavi vurgulu ve turuncu ev logolu, sade bir site yönetim uygulaması görünümünde.">
 <meta name="theme-color" content="#0c2244">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Aşiyan">
+<meta name="apple-mobile-web-app-title" content="Aşiyan Evleri">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -512,6 +512,11 @@ body.menuopen .fab{display:none!important}
 .sideBottom .fiMascot{z-index:-1}
 #oBody>.card.inst{margin-bottom:18px}
 @media (max-width:860px){.demo{font-size:11px;padding:5px 10px}#oBody>.card.inst{margin-bottom:14px}}
+/* iPhone ana ekran uygulaması (iOS 26+): kısa sayfalarda görünüm alanı durum çubuğu kadar kısa kalıyor ve alt menü yukarı kayıyordu.
+   Sayfa her zaman tam ekran boyunda tutulur; olası boşluk da beyaz (alt menü rengi) görünür. */
+html{background:#fff}
+body{min-height:100vh;min-height:100dvh}
+@media (display-mode: standalone),(display-mode: fullscreen){html{min-height:100vh}body{min-height:100vh}}
 </style>
 
 </head><body class="auth">
@@ -2197,7 +2202,7 @@ function renderPush(b){const tpl={tum:"",borclu:"Daire {no} için güncel borcun
   <form id="fPush" class="form"><h3>Telefon bildirimi gönder</h3><div class="hint" id="pushAb">Abone cihazlar yükleniyor…</div>
     <div class="grid2"><div><label for="pht">Kime</label><select id="pht"><option value="tum">Bildirimleri açan tüm daireler</option><option value="borclu">Borcu olan daireler (kişiye özel tutarla)</option><option value="daire">Tek daire</option><option value="yonetim">Yönetim cihazları (deneme)</option></select></div>
       <div id="phnW" hidden><label for="phn">Daire no</label><input type="number" id="phn" min="1" max="63" placeholder="ör. 23"></div></div>
-    <div><label for="phb">Başlık</label><input type="text" id="phb" value="Aşiyan Evleri"></div>
+    <div><label for="phb">Başlık</label><input type="text" id="phb" value="Yönetimden"></div>
     <div><label for="phm">Metin</label><textarea id="phm" rows="3" style="width:100%;font:inherit;padding:10px 12px;border:1px solid #B9C3D0;border-radius:8px"></textarea><div class="hint">{no} daire numarasına, {borc} o dairenin güncel borcuna dönüşür.</div></div>
     <div class="msg" id="phR" hidden></div><div class="row"><button class="primary" type="submit">Gönder</button></div>
     <p class="hint" style="margin:0">Bildirim yalnızca uygulamada "Bildirimleri aç" diyen cihazlara gider. iPhone'da uygulamanın ana ekrana eklenmiş olması gerekir.</p></form>
@@ -2210,7 +2215,7 @@ function renderPush(b){const tpl={tum:"",borclu:"Daire {no} için güncel borcun
   pushRender();pushListLoad();pushGecLoad();$("pgY").onclick=pushGecLoad;
   $("izIstek").onclick=()=>{S.pushIstek=Date.now();save();$("izSon").textContent="Son istek: "+pgSaat(S.pushIstek);toast("Bildirimi açmamış sakinler izin penceresini yeniden görecek")};
   $("pht").onchange=()=>{const v=$("pht").value;$("phnW").hidden=v!=="daire";const m=$("phm").value.trim();if(!m||Object.values(tpl).includes(m))$("phm").value=tpl[v]||""};
-  $("fPush").onsubmit=async e=>{e.preventDefault();const R=$("phR"),show=(t,c)=>{R.className="msg "+c;R.textContent=t;R.hidden=false},tg=$("pht").value,n=parseNo($("phn").value),t=$("phb").value.trim()||"Aşiyan Evleri",m=$("phm").value.trim();
+  $("fPush").onsubmit=async e=>{e.preventDefault();const R=$("phR"),show=(t,c)=>{R.className="msg "+c;R.textContent=t;R.hidden=false},tg=$("pht").value,n=parseNo($("phn").value),t=$("phb").value.trim()||"Yönetimden",m=$("phm").value.trim();
     if(!m)return show("Metni yazın.","err");if(tg==="daire"&&!n)return show("Daire numarasını yazın.","err");
     const sb=$("fPush").querySelector("[type=submit]");sb.disabled=true;sb.textContent="Gönderiliyor…";
     try{const r=await pushSend(tg,t,m,n);show(r.msg,r.gonderilen?"ok":"info")}catch(x){show(x.message,"err")}finally{sb.disabled=false;sb.textContent="Gönder"}}}
