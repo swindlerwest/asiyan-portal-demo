@@ -538,7 +538,7 @@ $("fLogin").addEventListener("submit",e=>{e.preventDefault();if(MODE==="online")
   if(us.status==="kilitli")return err("Bu hesap yönetim tarafından kilitlendi. Yönetime başvurun.");
   if(us.pass!==p)return err("Daire no veya şifre hatalı. Unuttuysanız \"Şifremi unuttum\" ile Gmail'inize link isteyin.");
   $("lErr").hidden=true;$("lp").value="";who=n;oTab="ozet";showOwner()});
-$("logout").onclick=()=>{if(MODE==="online")return onlineLogout();who=null;location.hash="";if(encKey){clearTimeout(encT);encSave().then(()=>location.reload());return}view("vLogin")};
+$("logout").onclick=()=>{if(MODE==="online")return cikisSor();who=null;location.hash="";if(encKey){clearTimeout(encT);encSave().then(()=>location.reload());return}view("vLogin")};
 
 /* Davet / sıfırlama formu */
 $("fInvite").addEventListener("submit",e=>{e.preventDefault();
@@ -1211,7 +1211,7 @@ function renderDuy(b){b.innerHTML=`<form id="fDuy" class="form"><h3>Duyuru yayı
       <div class="row" style="gap:6px;flex-wrap:nowrap"><a class="ghost sm btnlink" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("📢 "+x.b+"\n"+x.m+"\n— Aşiyan Evleri Yönetimi")}">WhatsApp'ta paylaş</a><button class="ghost sm" data-delduy="${x.id}">Sil</button></div></div>`).join("")||'<p class="hint">Duyuru yok.</p>'}</div>`;
   $("fDuy").onsubmit=e=>{e.preventDefault();const t=$("dyb").value.trim(),m=$("dym").value.trim();if(!t||!m)return toast("Başlık ve metin yazın");
     const imp=$("dyo").checked,ps=MODE==="online"&&$("dyp")&&$("dyp").checked;S.duyuru.push({id:rnd(8),d:today(),b:t,m,o:imp});save();renderSms();toast("Duyuru yayınlandı");
-    if(ps)pushSend("tum",(imp?"📢 ":"")+t,m).then(r=>toast("Duyuru bildirimi: "+r.msg)).catch(x=>toast("Bildirim gönderilemedi: "+x.message))};
+    if(ps)pushSend("tum",(imp?"📢 ":"")+t,m,0,"duyuru").then(r=>toast("Duyuru bildirimi: "+r.msg)).catch(x=>toast("Bildirim gönderilemedi: "+x.message))};
   b.querySelectorAll("[data-delduy]").forEach(x=>x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}S.duyuru=S.duyuru.filter(d=>d.id!==x.dataset.delduy);save();renderSms()})}
 
 /* ---------- Arıza ve talepler ---------- */
@@ -1236,7 +1236,7 @@ function renderTalepAdmin(b){const L=S.talep.filter(x=>talF==="tum"||x.status!==
   $("tlf").value=talF;$("tlf").onchange=e=>{talF=e.target.value;renderSms()};
   b.querySelectorAll("[data-tfoto]").forEach(x=>x.onclick=()=>viewFile(x.dataset.tfoto,"Talep fotoğrafı"));
   b.querySelectorAll("[data-tsv]").forEach(x=>x.onclick=()=>{const t=S.talep.find(y=>y.id===x.dataset.tsv),eski=t.status+"|"+t.yanit;t.status=b.querySelector(`[data-tst="${t.id}"]`).value;t.yanit=b.querySelector(`[data-tyn="${t.id}"]`).value.trim();save();updBadges();renderSms();toast("Talep güncellendi");
-    if(eski!==t.status+"|"+t.yanit)pushSessiz("Talebiniz güncellendi",t.kat+": "+({yeni:"Alındı",yapiliyor:"Yapılıyor",bitti:"Tamamlandı"}[t.status]||"")+(t.yanit?" · "+t.yanit:""),t.n)})}
+    if(eski!==t.status+"|"+t.yanit)pushSessiz("Talebiniz güncellendi",t.kat+": "+({yeni:"Alındı",yapiliyor:"Yapılıyor",bitti:"Tamamlandı"}[t.status]||"")+(t.yanit?" · "+t.yanit:""),t.n,"talep")})}
 
 /* ---------- Mesaj sekmesi: hatırlatma / duyuru / talep ---------- */
 let msgTab="hat";
@@ -1253,7 +1253,7 @@ function bildirimHtml(){const P=S.bildirim.filter(x=>x.status==="bekliyor");if(!
 function bindBildirim(b){b.querySelectorAll("[data-bv]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bv);viewFile(r.fid,"Dekont · Daire "+r.n)});
   b.querySelectorAll("[data-bok]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bok);r.status="onay";
     S.rows[r.n].push({id:rnd(6),d:r.d,k:"Ödeme",tur:r.tur,a:(TUR_OD[r.tur]||"Aidat + ısınma")+" ödemesi · sakin bildirimi",t:0,o:r.t});save();updBadges();renderBank();toast("Daire "+r.n+" ödemesi onaylandı");
-    pushSessiz("Ödemeniz onaylandı",tl(r.t)+" tutarındaki ödemeniz hesabınıza işlendi. Güncel borcunuz: {borc}",r.n)});
+    pushSessiz("Ödemeniz onaylandı",tl(r.t)+" tutarındaki ödemeniz hesabınıza işlendi. Güncel borcunuz: {borc}",r.n,"odeme")});
   b.querySelectorAll("[data-bno]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bno);if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}r.status="red";r.cevap="Hesaba ulaşmadı, yönetimle görüşün";save();updBadges();renderBank()})}
 
 /* ---------- Hızlı ödeme (yönetim, telefon) ---------- */
@@ -1627,11 +1627,13 @@ async function api(op,p){let r,j;
   if(!j.ok&&j.kod==="oturum"&&SES){sesEnd(j.hata);throw new Error(j.hata)}
   return j}
 function sesSet(j){SES={tok:j.tok,rol:j.rol,n:j.n||0};try{localStorage.setItem(SES_KEY,JSON.stringify(SES))}catch(e){}}
-function sesClear(){SES=null;try{localStorage.removeItem(SES_KEY)}catch(e){}}
+const SON_KEY="asiyan-son-veri";
+function sesClear(){SES=null;try{localStorage.removeItem(SES_KEY);localStorage.removeItem(SON_KEY)}catch(e){}}
 function sesEnd(msg){clearInterval(POLL);sesClear();who=null;curOwner=null;S=emptyState();prep();SHOWPW={};Object.assign(SYNC,{dirty:false,busy:false,err:"",js:""});clearTimeout(SYNC.t);
   closeModal();if(location.hash)history.replaceState(null,"",baseUrl());view("vLogin");syncUI();loginMsg(msg||"",msg?"err":"")}
 function loginMsg(t,cls){const e=$("lErr");e.textContent=t;e.className="msg "+(cls||"err");e.hidden=!t}
 function applyData(j){S=j.veri||emptyState();prep();SYNC.v=j.v||0;SYNC.iv=j.iv||0;SYNC.ts=j.ts||0;SYNC.dirty=false;
+  if(j.rol!=="admin"&&j.veri&&!j.onbellek)try{localStorage.setItem(SON_KEY,JSON.stringify({rol:"daire",n:j.n,veri:j.veri,v:j.v,iv:j.iv,ts:j.ts}))}catch(e){}
   if(j.rol==="admin")SYNC.js=JSON.stringify(S);else try{S.hideInstall=localStorage.getItem("asiyan-kur-gizle")==="1"}catch(e){}}
 function enterApp(j){sesSet(j);applyData(j);loginMsg("");
   if(j.rol==="admin"){who="admin";showAdmin();if(JSON.stringify(kasaPublic())!==JSON.stringify(S.kasaE||[]))onlineSave()}else{who=j.n;oTab="ozet";showOwner(j.n)}
@@ -1671,16 +1673,29 @@ async function onlineLogin(){const u=$("lu").value.trim(),p=$("lp").value;if(!u|
   const btn=$("fLogin").querySelector("[type=submit]"),old=btn.textContent;btn.disabled=true;btn.textContent="Giriş yapılıyor…";loginMsg("");
   try{const j=await api("giris",{u,p,url:baseUrl()});if(!j.ok)return loginMsg(j.hata||"Giriş yapılamadı.");$("lp").value="";enterApp(j)}
   catch(e){loginMsg(e.message)}finally{btn.disabled=false;btn.textContent=old}}
+function cikisSor(){modal("Çıkış yap",`<p style="margin:0 0 14px">${SES&&SES.rol==="admin"?"Bu cihazda yönetim oturumu kapanacak.":"Bu telefonda hesabınız kapanacak ve bildirimler gelmeyecek."} Tekrar girmek için kullanıcı adı ve şifreniz gerekir.</p><div class="row"><button class="primary" id="cxOk">Çıkış yap</button><button class="ghost" id="cxNo">Vazgeç</button></div>`);
+  $("cxNo").onclick=closeModal;$("cxOk").onclick=()=>{closeModal();onlineLogout()}}
 async function onlineLogout(){if(SYNC.dirty||SYNC.busy){toast("Son değişiklikler kaydediliyor…");if(!SYNC.busy)await onlinePush();for(let k=0;SYNC.busy&&k<60;k++)await new Promise(r=>setTimeout(r,250))}
+  /* Bu telefondaki bildirim aboneliğini de kaldır: çıkış yapılan cihaza o dairenin bildirimi gitmesin */
+  try{if(SES&&pushOK()){const g=await navigator.serviceWorker.getRegistration(),sb=g&&await g.pushManager.getSubscription();if(sb){await api("pushSil",{endpoint:sb.endpoint}).catch(()=>{});await sb.unsubscribe().catch(()=>{})}}}catch(e){}
+  PUSH.state="";PUSH.sub=null;
   if(SES)api("cikis").catch(()=>{});sesEnd()}
 async function onlineBoot(){onlineMode();try{[KEY_R,KEY_RE].forEach(k=>localStorage.removeItem(k))}catch(e){}
   if(onlineRoute())return;
   let s=null;try{s=JSON.parse(localStorage.getItem(SES_KEY)||"null")}catch(e){}
   view("vLogin");if(!s||!s.tok)return;
-  SES=s;loginMsg("Veriler yükleniyor…","info");$("fLogin").querySelector("[type=submit]").disabled=true;
+  SES=s;
+  /* Daire: son görülen bilgilerle hemen aç, arkadan güncelle (bağlantı yoksa da açık kalır) */
+  let c=null;try{c=s.rol==="daire"?JSON.parse(localStorage.getItem(SON_KEY)||"null"):null}catch(e){}
+  if(c&&c.n===s.n&&c.veri){enterApp(Object.assign(c,{tok:s.tok,onbellek:true}));
+    try{await onlineReload()}catch(e){if(SES)toast("İnternet yok: son kaydedilen bilgiler gösteriliyor")}return}
+  loginMsg("Veriler yükleniyor…","info");$("fLogin").querySelector("[type=submit]").disabled=true;
   try{const j=await api("veri");if(j.ok)return enterApp(Object.assign(j,{tok:s.tok}));loginMsg(j.hata||"")}
-  catch(e){if(SES)loginMsg(e.message+" Sayfayı yenileyip tekrar deneyin.")}
+  catch(e){if(SES){loginMsg(e.message+" Bağlantı gelince kendiliğinden tekrar denenecek.");bootRetry()}}
   finally{$("fLogin").querySelector("[type=submit]").disabled=false}}
+let bootT=null;
+function bootRetry(){clearTimeout(bootT);const go=()=>{window.removeEventListener("online",go);clearTimeout(bootT);if(SES&&!who)onlineBoot()};
+  window.addEventListener("online",go);bootT=setTimeout(go,15000)}
 function onlineRoute(){const h=decodeURIComponent(location.hash.slice(1));let m=h.match(/^davet-(\d{2})-([a-z0-9]+)$/);
   if(m){const n=+m[1],tok=m[2];linkCheck("davetBilgi",{n,davet:tok},j=>{inv={n,kind:"davet",tok};$("invTitle").textContent="Daire "+n+" · Hesabınızı oluşturun";$("ie").value=j.email||"";$("ie").disabled=false;view("vInvite")},
     "Bu davet linki daha önce kullanılmış ya da yenilenmiş. Yeni link için yönetime başvurun.");return true}
@@ -1801,19 +1816,36 @@ async function pushKapat(){try{const s=await (await swReg()).pushManager.getSubs
   PUSH.state="kapali";PUSH.sub=null;pushRender();toast("Bu cihazda bildirimler kapatıldı");if($("pushAb"))pushListLoad()}
 document.addEventListener("click",e=>{if(e.target.closest("[data-pushon]"))pushAc();else if(e.target.closest("[data-pushoff]"))pushKapat()});
 /* Yönetim: hedefe göre kişiye özel bildirim hazırlayıp gönderir */
-async function pushSend(target,title,body,n){const j=await vapidHazirla();let subs=j.aboneler||[];
+const izImza=async(sir,b,s)=>b64u(await hmac(utf8(sir),utf8(b+"."+s))).slice(0,16);
+async function pushSend(target,title,body,n,tur){const j=await vapidHazirla();let subs=j.aboneler||[];
   if(target==="yonetim")subs=subs.filter(s=>s.rol==="admin");else{subs=subs.filter(s=>s.rol!=="admin");if(target==="daire")subs=subs.filter(s=>s.n===n);if(target==="borclu")subs=subs.filter(s=>balance(s.n)>0.5)}
   if(!subs.length)return{gonderilen:0,toplam:0,msg:"Bu hedefte bildirimleri açmış cihaz yok."};
   const aud={};for(const s of subs){const o=new URL(s.endpoint).origin;if(!aud[o])aud[o]=await vapidJwt(o)}
-  const items=[];for(const s of subs){const txt=String(body).replace(/\{no\}/g,s.n||"").replace(/\{borc\}/g,tl(Math.max(balance(s.n),0)));
-    items.push({id:s.id,vapid:aud[new URL(s.endpoint).origin],b64:b64e(await wpEncrypt(s,JSON.stringify({title,body:txt,url:"./",tag:"asiyan-"+Date.now()})))})}
-  const r=await api("pushGonder",{items});if(!r.ok)throw new Error(r.hata||"Gönderilemedi");
+  const b=rnd(12),items=[];for(const s of subs){const txt=String(body).replace(/\{no\}/g,s.n||"").replace(/\{borc\}/g,tl(Math.max(balance(s.n),0)));
+    const iz=j.sir?{b,s:s.id,r:await izImza(j.sir,b,s.id)}:null;
+    items.push({id:s.id,vapid:aud[new URL(s.endpoint).origin],b64:b64e(await wpEncrypt(s,JSON.stringify({title,body:txt,url:"./",tag:"asiyan-"+b,iz})))})}
+  const r=await api("pushGonder",{items,kayit:{b,tur:tur||"elle",hedef:target==="daire"?"daire "+n:target,baslik:title,metin:String(body)}});if(!r.ok)throw new Error(r.hata||"Gönderilemedi");
+  if($("pushGec"))setTimeout(pushGecLoad,4000);
   const fail=r.sonuc.filter(x=>x.kod>=300&&x.kod!==404&&x.kod!==410);
   return{gonderilen:r.gonderilen,toplam:items.length,fail,msg:`${r.gonderilen} cihaza gönderildi`+(r.silinen?` · ${r.silinen} eski abonelik silindi`:"")+(fail.length?` · ${fail.length} hata (${fail[0].kod})`:"")}}
-const pushSessiz=(t,b,n)=>{if(MODE==="online"&&SES&&SES.rol==="admin")pushSend("daire",t,b,n).catch(()=>{})};
+const pushSessiz=(t,b,n,tur)=>{if(MODE==="online"&&SES&&SES.rol==="admin")pushSend("daire",t,b,n,tur).catch(()=>{})};
 async function pushListLoad(){try{const j=await vapidHazirla(),L=j.aboneler||[],d=L.filter(s=>s.rol!=="admin"),y=L.filter(s=>s.rol==="admin");
   if($("pushAb"))$("pushAb").innerHTML=`Bildirim açan: <b>${new Set(d.map(s=>s.n)).size} daire</b> (${d.length} cihaz) · yönetim: <b>${y.length} cihaz</b>`+(d.length?`<br><span class="hint">Daireler: ${[...new Set(d.map(s=>s.n))].sort((a,b)=>a-b).join(", ")}</span>`:"")}
   catch(e){if($("pushAb"))$("pushAb").textContent=e.message}}
+const pgHedef=h=>({tum:"Tüm daireler",borclu:"Borçlu daireler",yonetim:"Yönetim cihazları"}[h]||(/^daire \d+$/.test(h)?"Daire "+h.slice(6):h||""));
+const pgTur={duyuru:"Duyuru",talep:"Talep cevabı",odeme:"Ödeme onayı"};
+const pgSaat=t=>new Date(t).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+async function pushGecLoad(){const el=$("pushGec");if(!el)return;if(!el.innerHTML)el.innerHTML='<div class="hint">Yükleniyor…</div>';
+  try{const j=await api("pushGecmis");if(!j.ok)throw new Error(j.hata||"Liste alınamadı");if(!$("pushGec"))return;const G=j.gecmis||[];
+    if(!G.length){el.innerHTML='<div class="hint">Henüz bildirim gönderilmedi.</div>';return}
+    const acik=new Set([...el.querySelectorAll("details[open]")].map(d=>d.dataset.b));
+    el.innerHTML=G.map(g=>{const it=g.items||[],U=g.ulasti||{},A=g.acildi||{},gid=it.filter(x=>x.kod<300).length,u=it.filter(x=>U[x.s]||A[x.s]).length,a=it.filter(x=>A[x.s]).length;
+      const rows=it.slice().sort((x,y)=>(x.n||0)-(y.n||0)).map(x=>{const st=x.kod>=300?`<span class="pill bad">Gönderilemedi (${x.kod})</span>`:A[x.s]?`<span class="pill ok">Açıldı ${pgSaat(A[x.s])}</span>`:U[x.s]?`<span class="pill tag">Ulaştı ${pgSaat(U[x.s])}</span>`:`<span class="pill src">Henüz ulaşmadı</span>`;
+        return `<tr><td>${x.rol==="admin"?"Yönetim":"Daire "+x.n}</td><td>${esc(x.cihaz||"")}</td><td>${st}</td></tr>`}).join("");
+      return `<details data-b="${esc(g.b)}"${acik.has(g.b)?" open":""} style="border:1px solid var(--line);border-radius:10px;padding:10px 12px"><summary style="cursor:pointer;list-style:none"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="min-width:0"><b>${esc(g.baslik)}</b> <span class="hint">· ${pgSaat(g.ts)} · ${esc(pgHedef(g.hedef))}${pgTur[g.tur]?" · "+pgTur[g.tur]:""}</span><div class="hint" style="overflow-wrap:anywhere">${esc(g.metin)}</div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-start"><span class="pill src">${gid} cihaz</span><span class="pill tag">${u} ulaştı</span><span class="pill ok">${a} açıldı</span></div></div></summary>
+        <div class="tbl"><table><thead><tr><th>Kime</th><th>Cihaz</th><th>Durum</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}).join("")}
+  catch(e){if($("pushGec"))el.innerHTML=`<div class="hint">${esc(e.message)}</div>`}}
 function renderPush(b){const tpl={tum:"",borclu:"Daire {no} için güncel borcunuz {borc}. Ödeme bilgileri uygulamanın ana sayfasında.",daire:"",yonetim:"Deneme bildirimi: Aşiyan Evleri bildirimleri çalışıyor."};
   b.innerHTML=`<div class="card inst" id="pushBox" style="margin-bottom:14px"></div>
   <form id="fPush" class="form"><h3>Telefon bildirimi gönder</h3><div class="hint" id="pushAb">Abone cihazlar yükleniyor…</div>
@@ -1822,8 +1854,11 @@ function renderPush(b){const tpl={tum:"",borclu:"Daire {no} için güncel borcun
     <div><label for="phb">Başlık</label><input type="text" id="phb" value="Aşiyan Evleri"></div>
     <div><label for="phm">Metin</label><textarea id="phm" rows="3" style="width:100%;font:inherit;padding:10px 12px;border:1px solid #B9C3D0;border-radius:8px"></textarea><div class="hint">{no} daire numarasına, {borc} o dairenin güncel borcuna dönüşür.</div></div>
     <div class="msg" id="phR" hidden></div><div class="row"><button class="primary" type="submit">Gönder</button></div>
-    <p class="hint" style="margin:0">Bildirim yalnızca uygulamada "Bildirimleri aç" diyen cihazlara gider. iPhone'da uygulamanın ana ekrana eklenmiş olması gerekir.</p></form>`;
-  pushRender();pushListLoad();
+    <p class="hint" style="margin:0">Bildirim yalnızca uygulamada "Bildirimleri aç" diyen cihazlara gider. iPhone'da uygulamanın ana ekrana eklenmiş olması gerekir.</p></form>
+  <div class="form" style="margin-top:22px"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Gönderilen bildirimler</h3><button class="ghost sm" type="button" id="pgY">Yenile</button></div>
+    <p class="hint" style="margin:0"><b>Ulaştı</b>: bildirim telefona geldi ve kilit ekranında ya da bildirimlerde göründü. <b>Açıldı</b>: kişi bildirime dokunup uygulamayı açtı. Kilit ekranında okuyup dokunmayanlar "ulaştı" olarak kalır; telefon kapalıysa internete bağlanınca ulaşır (24 saate kadar).</p>
+    <div id="pushGec" style="display:flex;flex-direction:column;gap:8px"></div></div>`;
+  pushRender();pushListLoad();pushGecLoad();$("pgY").onclick=pushGecLoad;
   $("pht").onchange=()=>{const v=$("pht").value;$("phnW").hidden=v!=="daire";const m=$("phm").value.trim();if(!m||Object.values(tpl).includes(m))$("phm").value=tpl[v]||""};
   $("fPush").onsubmit=async e=>{e.preventDefault();const R=$("phR"),show=(t,c)=>{R.className="msg "+c;R.textContent=t;R.hidden=false},tg=$("pht").value,n=parseNo($("phn").value),t=$("phb").value.trim()||"Aşiyan Evleri",m=$("phm").value.trim();
     if(!m)return show("Metni yazın.","err");if(tg==="daire"&&!n)return show("Daire numarasını yazın.","err");
