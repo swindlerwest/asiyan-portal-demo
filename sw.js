@@ -1,5 +1,5 @@
 // Aşiyan Evleri: önce ağdan dener, bağlantı yoksa son kaydedilen sürümü açar; telefon bildirimlerini gösterir.
-const C="asiyan-v5",CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-180.png","./icon-maskable-512.png","./badge-96.png","./favicon-32.png","./img/bina-960.webp","./img/bina.webp","./img/fiup-logo.webp","./img/fiup-maskot.webp"];
+const C="asiyan-v6",CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-180.png","./icon-maskable-512.png","./badge-96.png","./favicon-32.png","./img/bina-960.webp","./img/bina.webp","./img/fiup-logo.webp","./img/fiup-maskot.webp"];
 // Bildirimin telefona ulaştığını / açıldığını yönetime bildirmek için (yalnızca imzalı bildirim kimliği gider)
 const API="https://script.google.com/macros/s/AKfycbzj2aC5lYaXTwm0O3IiD1RYQQHl8-pJPtia8LPfGmwBfnNW33fEDnWy-ZTlaJL4DgB9/exec";
 function iz(x,t){if(!x||!x.b||!x.s||!x.r)return Promise.resolve();
