@@ -2012,7 +2012,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&MODE==="o
 window.addEventListener("beforeunload",e=>{if(MODE==="online"&&(SYNC.dirty||SYNC.busy)){e.preventDefault();e.returnValue=""}});
 async function onlineLogin(){const u=$("lu").value.trim(),p=$("lp").value;if(!u||!p)return loginMsg("Kullanıcı adını ve şifreyi yazın.");
   const btn=$("fLogin").querySelector("[type=submit]"),old=btn.innerHTML;btn.disabled=true;btn.textContent="Giriş yapılıyor…";loginMsg("");
-  try{const j=await api("giris",{u,p,url:baseUrl()});if(!j.ok)return loginMsg(j.hata||"Giriş yapılamadı.");$("lp").value="";enterApp(j)}
+  try{const j=await api("giris",{u,p,url:baseUrl()});if(!j.ok)return loginMsg((j.hata||"Giriş yapılamadı.")+(/hatalı/.test(j.hata||"")?" Bir dairenin tek kullanıcı adı ve şifresi vardır: evdeki herkes, hesabı açan kişinin belirlediği şifreyle her cihazdan girebilir. Kullanıcı adı daire numarasıdır (ör. 62).":""));$("lp").value="";enterApp(j)}
   catch(e){loginMsg(e.message)}finally{btn.disabled=false;btn.innerHTML=old}}
 function cikisSor(){modal("Çıkış yap",`<p style="margin:0 0 14px">${SES&&SES.rol==="admin"?"Bu cihazda yönetim oturumu kapanacak.":"Bu telefonda hesabınız kapanacak ve bildirimler gelmeyecek."} Tekrar girmek için kullanıcı adı ve şifreniz gerekir.</p><div class="row"><button class="primary" id="cxOk">Çıkış yap</button><button class="ghost" id="cxNo">Vazgeç</button></div>`);
   $("cxNo").onclick=closeModal;$("cxOk").onclick=()=>{closeModal();onlineLogout()}}
