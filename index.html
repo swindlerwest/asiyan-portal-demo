@@ -861,6 +861,7 @@ function mnavBadges(){const m=$("aMnav");if(!m)return;const cnt=t=>{const x=$("a
 /* Davet / sıfırlama formu */
 $("fInvite").addEventListener("submit",e=>{e.preventDefault();
   const em=$("ie").value.trim().toLowerCase(),p1=$("ip1").value,p2=$("ip2").value;const err=t=>{$("iErr").textContent=t;$("iErr").hidden=false};
+  if(inv&&inv.kind==="furkan"){if(p1.length<6)return err("Şifre en az 6 karakter olmalı.");if(p1!==p2)return err("Şifreler aynı değil.");return onlineInvite("",p1)}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return err("Geçerli bir e-posta adresi yazın.");
   if(p1.length<8)return err("Şifre en az 8 karakter olmalı.");
   if(p1!==p2)return err("Şifreler aynı değil.");
@@ -2035,17 +2036,19 @@ let bootT=null;
 function bootRetry(){clearTimeout(bootT);const go=()=>{window.removeEventListener("online",go);clearTimeout(bootT);if(SES&&!who)onlineBoot()};
   window.addEventListener("online",go);bootT=setTimeout(go,15000)}
 function onlineRoute(){const h=decodeURIComponent(location.hash.slice(1));let m=h.match(/^davet-(\d{2})-([a-z0-9]+)$/);
-  if(m){const n=+m[1],tok=m[2];linkCheck("davetBilgi",{n,davet:tok},j=>{inv={n,kind:"davet",tok};$("invTitle").textContent="Daire "+n+" · Hesabınızı oluşturun";$("ie").value=j.email||"";$("ie").disabled=false;view("vInvite")},
+  if(m){const n=+m[1],tok=m[2];linkCheck("davetBilgi",{n,davet:tok},j=>{inv={n,kind:"davet",tok};$("invTitle").textContent="Daire "+n+" · Hesabınızı oluşturun";$("ie").value=j.email||"";$("ie").disabled=false;const ieb=$("ie").closest("div");if(ieb)ieb.hidden=false;view("vInvite")},
     "Bu davet linki daha önce kullanılmış ya da yenilenmiş. Yeni link için yönetime başvurun.");return true}
   m=h.match(/^sifirla-([a-z0-9]+)$/);
-  if(m){const kod=m[1];linkCheck("sifirlaBilgi",{kod},j=>{inv={n:j.n,kind:"sifirla",tok:kod};$("invTitle").textContent="Daire "+j.n+" · Yeni şifre belirleyin";$("ie").value=j.email||"";$("ie").disabled=true;view("vInvite")},
+  if(m){const kod=m[1];linkCheck("sifirlaBilgi",{kod},j=>{inv={n:j.n,kind:"sifirla",tok:kod};$("invTitle").textContent="Daire "+j.n+" · Yeni şifre belirleyin";$("ie").value=j.email||"";$("ie").disabled=true;const ieb2=$("ie").closest("div");if(ieb2)ieb2.hidden=false;view("vInvite")},
     "Bu sıfırlama linki kullanılmış ya da süresi (1 saat) dolmuş. Yeniden sıfırlama isteyebilirsiniz.");return true}
+  m=h.match(/^furkankur-([a-z0-9]+)$/);
+  if(m){const kod=m[1];linkCheck("superBilgi",{davet:kod},()=>{inv={kind:"furkan",tok:kod};$("invTitle").textContent="furkan hesabını kurun";const ieb=$("ie").closest("div");if(ieb)ieb.hidden=true;$("ip1").value=$("ip2").value="";view("vInvite")},"Bu kurulum linki geçersiz ya da kullanılmış.");return true}
   if(/^kurulum(-[A-Za-z0-9_-]+)?$/.test(h)){view("vLogin");setupForm(h.slice(8));return true}
   return false}
 async function linkCheck(op,p,ok,bad){view("vLogin");loginMsg("Link kontrol ediliyor…","info");
   try{const j=await api(op,p);loginMsg("");if(j.ok)return ok(j);$("badText").textContent=bad}catch(e){loginMsg("");$("badText").textContent=e.message}view("vBadLink")}
 async function onlineInvite(em,p){const btn=$("fInvite").querySelector("[type=submit]");btn.disabled=true;$("iErr").hidden=true;
-  try{const j=inv.kind==="davet"?await api("davet",{n:inv.n,davet:inv.tok,email:em,p}):await api("sifirla",{kod:inv.tok,p});
+  try{const j=inv.kind==="davet"?await api("davet",{n:inv.n,davet:inv.tok,email:em,p}):inv.kind==="furkan"?await api("superKur",{davet:inv.tok,p,url:baseUrl()}):await api("sifirla",{kod:inv.tok,p});
     if(!j.ok){$("iErr").textContent=j.hata||"Kaydedilemedi";$("iErr").hidden=false;return}
     $("ip1").value=$("ip2").value="";inv=null;history.replaceState(null,"",baseUrl());enterApp(j);toast("Şifreniz kaydedildi")}
   catch(e){$("iErr").textContent=e.message;$("iErr").hidden=false}finally{btn.disabled=false}}
