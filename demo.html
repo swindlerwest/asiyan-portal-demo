@@ -622,6 +622,7 @@ body{min-height:100vh;min-height:100dvh}
       <button class="tab" role="tab" aria-selected="false" data-t="banka"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></svg><span class="l">Banka hareketleri</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="hesap"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg><span class="l">Kasa ve hesaplar</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="gelirgider"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span class="l">Gelir-gider</span></button>
+      <button class="tab" role="tab" aria-selected="false" data-t="borc"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg><span class="l">Site borçları</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="belge"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg><span class="l">Belgeler</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="toplu"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg><span class="l">Toplu fatura / ısınma</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="sms"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/></svg><span class="l">Mesaj ve talepler</span></button>
@@ -690,7 +691,7 @@ function sampleRows(no){
 }
 const BIRIM={"Doğalgaz":"kWh","Elektrik (ortak)":"kWh","Su (ortak)":"m³"};
 const KALEM_G=["Doğalgaz","Elektrik (ortak)","Su (ortak)","Personel","SGK / vergi","Güvenlik","Asansör bakım","Temizlik","Bahçe bakım","Onarım","Bina malzemesi","Demirbaş","Sigorta","Yönetim giderleri","Nakit harcama","Banka masrafı","Aidat iadesi","Diğer"];
-const MORE=["hesap","gelirgider","belge","toplu","sms","rapor"];
+const MORE=["hesap","gelirgider","borc","belge","toplu","sms","rapor"];
 const gTot=g=>(+g.t||0)+(+g.hm||0);
 const tlK=v=>Math.abs(v)>=1000?Math.round(+v||0).toLocaleString("tr-TR")+" ₺":tl(v);
 const fmtIn=v=>(+v||0).toLocaleString("tr-TR",{maximumFractionDigits:2});
@@ -824,7 +825,7 @@ $("fLogin").addEventListener("submit",e=>{e.preventDefault();if(MODE==="online")
   $("lErr").hidden=true;$("lp").value="";who=n;oTab="ozet";showOwner()});
 $("logout").onclick=()=>{if(MODE==="online")return cikisSor();who=null;location.hash="";if(encKey){clearTimeout(encT);encSave().then(()=>location.reload());return}view("vLogin")};
 /* ---------- Fi-Up tasarımı: üst çubuk, yan menü (mobilde çekmece), alt menü ---------- */
-const ATITLE={daire:"Daireler",masraf:"Aidat ve ödeme",gider:"Harcamalar",banka:"Banka hareketleri",hesap:"Kasa ve hesaplar",gelirgider:"Gelir-gider",belge:"Belgeler",toplu:"Toplu fatura / ısınma",sms:"Mesaj ve talepler",rapor:"Raporlar"};
+const ATITLE={daire:"Daireler",masraf:"Aidat ve ödeme",gider:"Harcamalar",banka:"Banka hareketleri",hesap:"Kasa ve hesaplar",gelirgider:"Gelir-gider",borc:"Site borçları",belge:"Belgeler",toplu:"Toplu fatura / ısınma",sms:"Mesaj ve talepler",rapor:"Raporlar"};
 const bas=s=>String(s||"").trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toLocaleUpperCase("tr-TR");
 const DUY_KEY="asiyan-duyuru-gor";
 function duyYeni(){const L=S.duyuru||[];if(!L.length)return false;let g="";try{g=localStorage.getItem(DUY_KEY)||""}catch(e){}const son=L.reduce((m,x)=>x.d>m?x.d:m,"");return g?son>g:L.some(x=>isNew(x.d))}
@@ -1745,8 +1746,8 @@ function renderGider(){const b=$("aBody"),L=gFiltered(true),pend=S.giderPending.
     if(g&&g.fp)S.bankSeen[g.fp]=S.bankSeen[g.fp]||"silindi";copAt("gider",g);S.gider=S.gider.filter(y=>y.id!==x.dataset.gdel);save();renderGider();toast("Gider silindi · Silinenler'den geri alınabilir")});
   b.querySelectorAll("[data-gsave]").forEach(fm=>fm.onsubmit=async e=>{e.preventDefault();const g=S.gider.find(y=>y.id===fm.dataset.gsave),v=gRead("ge_");if(!g||!v)return;
     const f=$("ge_x").files[0];if(f){const fid=await storeFile(f,"fatura");if(fid){v.fid=fid;v.file=f.name}}Object.assign(g,v);save();gEdit=null;renderGider();toast("Gider güncellendi")})}
-function harcamaOwner(){const L=gFiltered(false);return`<div class="seg">${[["liste","Harcamalar"],["ozet","Aylık gelir-gider"]].map(([k,l])=>`<button class="sm ${hSeg===k?"primary":"ghost"}" data-hseg="${k}">${l}</button>`).join("")}</div>`+
-  (hSeg==="liste"?`<p class="hint" style="margin:0 0 10px">Sitenin tüm harcamaları kalem ve açıklamasıyla: faturalar, maaşlar, onarımlar ve banka masrafları. Kayıtları yönetim girer.</p>${harcamaFilters(false)}${harcamaSummary(L)}<div>${L.map(g=>hxItem(g,false)).join("")||'<p class="hint">Bu filtreye uyan harcama yok.</p>'}</div>`:giderView())}
+function harcamaOwner(){const L=gFiltered(false);return`<div class="seg">${[["liste","Harcamalar"],["ozet","Aylık gelir-gider"],["borc","Site borçları"]].map(([k,l])=>`<button class="sm ${hSeg===k?"primary":"ghost"}" data-hseg="${k}">${l}</button>`).join("")}</div>`+
+  (hSeg==="borc"?borcOzet()+borcTablo(false):hSeg==="liste"?`<p class="hint" style="margin:0 0 10px">Sitenin tüm harcamaları kalem ve açıklamasıyla: faturalar, maaşlar, onarımlar ve banka masrafları. Kayıtları yönetim girer.</p>${harcamaFilters(false)}${harcamaSummary(L)}<div>${L.map(g=>hxItem(g,false)).join("")||'<p class="hint">Bu filtreye uyan harcama yok.</p>'}</div>`:giderView())}
 
 /* ---------- Toplu Excel raporları (aylık / yıllık, bizim liste düzeni) ---------- */
 let EJP=null;
@@ -2411,6 +2412,34 @@ function renderGelirGider(){const b=$("aBody");hesapPrep();
   b.querySelectorAll("[data-hmonth]").forEach(x=>x.onclick=()=>{hf.m=x.dataset.hmonth;hf.k="";hf.q="";aTab="gider";syncTabs("aTabs","gider");renderAdmin();window.scrollTo(0,0)})}
 {const ra0=renderAdmin;renderAdmin=function(){hesapPrep();if(aTab==="hesap"){adminHead();return renderHesap()}if(aTab==="gelirgider"){adminHead();return renderGelirGider()}const r=ra0.apply(this,arguments);if(aTab==="masraf")gecikmeEkle();return r}}
 {const rg0=renderGider;renderGider=function(){hesapPrep();const r=rg0.apply(this,arguments);const b=$("aBody");if(b){b.insertAdjacentHTML("beforeend",silinenHtml());silinenBagla(b,renderGider)}return r}}
+
+/* ===== Site borçları: yönetim elle girer, sakinler Harcamalar > Site borçları'nda görür ===== */
+let bForm=null;
+function borcPrep(){if(!Array.isArray(S.borclar))S.borclar=[]}
+const borcKalan=x=>r2((+x.t||0)-(+x.od||0));
+function borcOzet(){borcPrep();const L=S.borclar,top=r2(L.reduce((a,x)=>a+(+x.t||0),0)),od=r2(L.reduce((a,x)=>a+(+x.od||0),0)),kal=r2(L.reduce((a,x)=>a+Math.max(0,borcKalan(x)),0));
+  return`<p class="hint" style="margin:0 0 10px">Sitenin firmalara, kişilere ve kurumlara olan borçları. Kayıtları yönetim girer; ödendikçe güncellenir.</p><div class="sum3"><div><small>Kalan borç</small><b style="color:var(${kal>0.004?"--bad":"--ok"})">${tl(kal)}</b></div><div><small>Toplam borç</small><b>${tl(top)}</b></div><div><small>Ödenen</small><b>${tl(od)}</b></div></div>`}
+function borcTablo(admin){borcPrep();const L=[...S.borclar].sort((a,b)=>{const pa=borcKalan(a)>0.004?0:1,pb=borcKalan(b)>0.004?0:1;return pa-pb||String(a.vade||a.d||"").localeCompare(String(b.vade||b.d||""))});
+  if(!L.length)return`<p class="hint">Kayıtlı site borcu yok.</p>`;
+  return`<div class="tbl"><table><thead><tr><th>Kime</th><th>Açıklama</th><th>Tarih</th><th>Son ödeme</th><th class="n">Tutar</th><th class="n">Ödenen</th><th class="n">Kalan</th>${admin?"<th></th>":""}</tr></thead><tbody>${L.map(x=>{const k=borcKalan(x);return`<tr><td>${esc(x.kime||"")}</td><td>${esc(x.a||"")}</td><td>${x.d?dd(x.d):""}</td><td>${x.vade?dd(x.vade):"—"}</td><td class="n">${tl(+x.t||0)}</td><td class="n">${tl(+x.od||0)}</td><td class="n" style="font-weight:600;color:var(${k>0.004?"--bad":"--ok"})">${k>0.004?tl(k):"Ödendi"}</td>${admin?`<td><button class="ghost sm" data-bed="${x.id}">Düzenle</button></td>`:""}</tr>`}).join("")}</tbody></table></div>`}
+function renderBorc(){borcPrep();const b=$("aBody"),t0=today(),X=bForm&&bForm!=="yeni"?S.borclar.find(x=>x.id===bForm):null;if(bForm&&bForm!=="yeni"&&!X)bForm=null;
+  let h=borcOzet().replace("Kayıtları yönetim girer; ödendikçe güncellenir.","Buraya girdiğiniz borçlar sakinlerin uygulamasında Harcamalar > Site borçları'nda görünür.")+`<div class="row" style="gap:6px;margin:6px 0 10px"><button class="primary sm" id="bYeni">${bForm==="yeni"?"Formu kapat":"+ Borç ekle"}</button></div>`;
+  if(bForm){const v=X||{};h+=`<form id="fB" class="edit" style="margin:0 0 14px"><h3>${X?"Borcu düzenle":"Yeni borç"}</h3><div class="grid2">
+    <div><label for="bk">Kime (alacaklı)</label><input type="text" id="bk" value="${esc(v.kime||"")}" placeholder="ör. Asansör firması, doğalgaz, eski yönetim"></div><div><label for="bt">Tutar (TL)</label><input type="text" id="bt" inputmode="decimal" value="${v.t!=null?fmtIn(v.t):""}" placeholder="ör. 12.500,00"></div>
+    <div class="full"><label for="ba">Açıklama</label><input type="text" id="ba" value="${esc(v.a||"")}" placeholder="ör. Kasım asansör bakımı"></div>
+    <div><label for="bd">Tarih</label><input type="text" id="bd" value="${dd(v.d||t0)}"></div><div><label for="bv">Son ödeme tarihi (isteğe bağlı)</label><input type="text" id="bv" value="${v.vade?dd(v.vade):""}" placeholder="gg.aa.yyyy"></div>
+    <div><label for="bo">Ödenen (TL)</label><input type="text" id="bo" inputmode="decimal" value="${v.od?fmtIn(v.od):""}" placeholder="0"></div></div>
+    <div class="row"><button class="primary sm" type="submit">Kaydet</button>${X?`<button class="ghost sm" type="button" id="bOde">Tamamı ödendi</button><button class="ghost sm" type="button" id="bSil">Borcu sil</button>`:""}<button class="ghost sm" type="button" id="bVaz">Vazgeç</button></div></form>`}
+  b.innerHTML=h+borcTablo(true);
+  $("bYeni").onclick=()=>{bForm=bForm==="yeni"?null:"yeni";renderBorc()};
+  b.querySelectorAll("[data-bed]").forEach(x=>x.onclick=()=>{bForm=x.dataset.bed;renderBorc();window.scrollTo(0,0)});
+  if($("fB")){$("bVaz").onclick=()=>{bForm=null;renderBorc()};
+    $("fB").onsubmit=e=>{e.preventDefault();const kime=$("bk").value.trim(),t=parseMoney($("bt").value),od=$("bo").value.trim()?parseMoney($("bo").value):0,d=anyDate($("bd").value),vade=$("bv").value.trim()?anyDate($("bv").value):"";
+      if(!kime)return toast("Kime borçlu olunduğunu yazın");if(!(t>0))return toast("Tutarı kontrol edin");if(isNaN(od)||od<0)return toast("Ödenen tutarı kontrol edin");if(!d)return toast("Tarihi kontrol edin");if(vade===null||($("bv").value.trim()&&!vade))return toast("Son ödeme tarihini kontrol edin");
+      const o={kime,a:$("ba").value.trim(),t:r2(t),od:r2(od),d,vade:vade||""};if(X)Object.assign(X,o);else S.borclar.push(Object.assign({id:rnd(8)},o));save();bForm=null;renderBorc();toast(X?"Borç güncellendi":"Borç eklendi, sakinler görebilir")};
+    if($("bOde"))$("bOde").onclick=()=>{X.od=r2(+X.t||0);save();bForm=null;renderBorc();toast("Borç ödendi olarak işaretlendi")};
+    if($("bSil"))$("bSil").onclick=()=>{if(!confirm("Bu borç kaydı silinsin mi?"))return;S.borclar=S.borclar.filter(x=>x.id!==X.id);save();bForm=null;renderBorc();toast("Borç silindi")}}}
+{const ra1=renderAdmin;renderAdmin=function(){if(aTab==="borc"){adminHead();return renderBorc()}return ra1.apply(this,arguments)}}
 
 /* ===== furkan süper kullanıcı: yönetimden gizli özel notlar ===== */
 let SUPER=false,DEMO_SUPER=false,OZEL={gider:{},daire:{}},ozelT;
