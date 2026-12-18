@@ -955,7 +955,9 @@ function renderOwner(){
       return`<div class="li"><div><div class="t">${esc(x.tur)} · ${/^\d{4}-\d{2}$/.test(x.p)?ayAd(x.p):esc(x.p)}</div><div class="hint">${x.ilk!=null&&x.ilk!==""?(+x.ilk).toLocaleString("tr-TR")+" → "+(+x.son).toLocaleString("tr-TR")+" · ":""}${u!=null?"<b>"+u.toLocaleString("tr-TR")+" "+esc(x.b||"")+"</b>":""}</div></div><div class="amt">${tl(x.tutar)}</div></div>`}).join("")+'</div>'}
   if(oTab==="gider"){$("oBody").innerHTML='<div class="card">'+harcamaOwner()+'</div>';bindHarcama($("oBody"),renderOwner);return}
   if(oTab==="belge")h=docsTable();
-  $("oBody").innerHTML='<div class="card"><div class="tbl" style="margin-top:0">'+h+'</div></div>';
+  let top="";if(oTab==="tuk"){const g={};(S.tuk[n]||[]).forEach(x=>{if(!x.donem)return;const k=x.p+"|"+x.donem;g[k]=(g[k]||0)+(+x.tutar||0)});
+    top=Object.keys(g).sort().reverse().map(k=>{const [p,dn]=k.split("|");return`<div class="card" style="margin-bottom:12px"><div class="hint">${esc(dn)} dönemi (${esc(/^\d{4}-\d{2}$/.test(p)?ayAd(p):p)})</div><div class="row" style="justify-content:space-between;align-items:baseline"><b>Isınma ve sıcak su toplamı</b><h4 style="margin:0">${tl(+g[k].toFixed(2))}</h4></div><div class="hint">Sayaç firmasının gider paylaşım bildirgesinden. 5.000 TL aidat bu tutara dahil değildir.</div></div>`}).join("")}
+  $("oBody").innerHTML=top+'<div class="card"><div class="tbl" style="margin-top:0">'+h+'</div></div>';
 }
 function goOwner(t){oTab=t;syncTabs("oTabs",t);renderOwner();window.scrollTo(0,0)}
 $("oTabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)goOwner(b.dataset.t)});
