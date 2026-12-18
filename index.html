@@ -1235,7 +1235,7 @@ function editHtml(n,u,bal){const sk=sakinOf(u),sh=u.kiraci?{ad:u.ad,tel:u.tel}:{
       <h3>Kiracı <span class="hint" style="font-weight:400">· daireyi kiracı kullanıyorsa doldurun; sahibi oturuyorsa boş bırakın</span></h3>
       <div class="grid2 tg"><div><label for="esad">Ad soyad</label><input type="text" id="esad" value="${esc(u.kiraci||"")}"></div><div><label for="estel">Telefon</label><div class="telrow"><input type="text" id="estel" inputmode="tel" value="${esc(u.ktel||"")}">${waBtn(u.ktel,u.kiraci)}</div></div></div>
       <div class="row"><button class="primary sm" data-act="saveedit" data-n="${n}">Bilgileri kaydet</button>${sk.tel&&(u.invite||pwOf(n))?waBtn(sk.tel,sk.ad,girisMsg(n)).replace(">WhatsApp</a>",">"+(u.invite?"Davet linkini":"Giriş bilgilerini")+" WhatsApp ile gönder</a>"):""}</div>
-      <h3 style="margin-top:6px">Bakiye güncelle</h3>
+      ${isSuper()?`<h3 style="margin-top:6px">🔒 Özel not · yalnız furkan</h3><input type="text" id="edozel" data-n="${n}" value="${esc(ozelDaire(n))}" placeholder="Yönetim bu notu görmez">`:""}<h3 style="margin-top:6px">Bakiye güncelle</h3>
       <div class="grid2"><div><label for="bdt">İşlem</label><select id="bdt"><option value="borc">Borç ekle (tahakkuk)</option><option value="alacak">Alacak / ödeme düş</option><option value="devir">Devir bakiyesini bu tutara ayarla</option></select></div>
         <div><label for="bdtt">Tutar</label><input type="text" id="bdtt" inputmode="decimal" placeholder="ör. 1.250,00"></div><div><label for="bdta">Açıklama</label><input type="text" id="bdta" placeholder="ör. Geçmiş dönem farkı"></div></div>
       <div class="row"><button class="ghost sm" data-act="baldo" data-n="${n}">Bakiyeyi güncelle</button><span class="hint">Şu anki bakiye: ${tl(bal)}</span></div>
@@ -1701,7 +1701,7 @@ function harcamaSummary(L){const tot=L.reduce((a,g)=>a+gTot(g),0),bm=L.reduce((a
   ${top.length>1?`<details${MQ.matches?"":" open"} style="margin:6px 0 4px"><summary>Kalemlere göre dağılım</summary><div style="margin-top:6px">${top.map(([k,v])=>`<div class="kbar"><div>${esc(k)}</div><div><i style="width:${Math.max(2,v/mx*100)}%"></i></div><span>${tl(v)} · %${tot?Math.round(v/tot*100):0}</span></div>`).join("")}</div></details>`:""}`}
 function hxItem(g,admin){const d=gDate(g),[,mo,day]=d.split("-");
   return`<div class="hx"><div class="hd"><b>${day}</b>${(AYLAR[+mo-1]||"").slice(0,3)}</div><div class="hm"><div class="tags"><span class="pill tag">${esc(g.k)}</span>${admin?`<span class="pill src">${g.src==="banka"?"Banka":"Elle"}</span>`:""}${admin&&g.h&&g.h!=="banka"?`<span class="pill blue">${esc(hAd(g.h))}</span>`:""}${g.p!==d.slice(0,7)?`<span class="pill src">Dönem: ${esc(ayAd(g.p))}</span>`:""}</div>
-    ${admin?`<div class="t">${esc(g.f||g.k)}</div>${g.a?`<div class="hint">${esc(g.a)}</div>`:""}${g.not?`<div class="hint">Yönetim notu: ${esc(g.not)}</div>`:""}`:`<div class="t">${esc(g.a||g.k)}</div>`}${+g.hm?`<div class="hint">${tl(g.t)} + ${tl(g.hm)} havale masrafı</div>`:""}${tukLine(g)?`<div class="tukl">${tukLine(g)}</div>`:""}${admin&&g.kim?`<div class="hint">Banka: ${esc(g.ka||g.kim)}</div>`:""}
+    ${admin?`<div class="t">${esc(g.f||g.k)}</div>${g.a?`<div class="hint">${esc(g.a)}</div>`:""}${g.not?`<div class="hint">Yönetim notu: ${esc(g.not)}</div>`:""}${isSuper()&&ozelGider(g.id)?`<div class="hint" style="color:#7a3df0">🔒 ${esc(ozelGider(g.id))}</div>`:""}`:`<div class="t">${esc(g.a||g.k)}</div>`}${+g.hm?`<div class="hint">${tl(g.t)} + ${tl(g.hm)} havale masrafı</div>`:""}${tukLine(g)?`<div class="tukl">${tukLine(g)}</div>`:""}${admin&&g.kim?`<div class="hint">Banka: ${esc(g.ka||g.kim)}</div>`:""}
     ${admin&&g.fid?`<button class="linkbtn" style="font-size:13px" data-gfile="${g.id}">Faturayı gör</button>`:""}
     ${admin?`<div class="row" style="gap:6px;margin-top:6px"><button class="ghost sm" data-gedit="${g.id}">${gEdit===g.id?"Kapat":"Düzenle"}</button><button class="ghost sm" data-gdel="${g.id}">Gideri sil</button></div>`:""}</div>
     <div class="ha">${tl(gTot(g))}</div></div>
@@ -1717,7 +1717,7 @@ function gFields(px,g={}){const k=g.k||"Doğalgaz";return`<div class="grid2">
   <div><label for="${px}mk">Tüketim (isteğe bağlı)</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="${px}mk" inputmode="decimal" value="${g.mk>0?fmtIn(g.mk):""}" placeholder="ör. 34.910"><select id="${px}br" style="width:86px;flex:none">${["kWh","m³","sm³","adet","saat","—"].map(x=>`<option${x===(g.br||BIRIM[k]||"kWh")?" selected":""}>${x}</option>`).join("")}</select></div></div>
   <div><label for="${px}a">Açıklama (sakinler görür)</label><input type="text" id="${px}a" value="${esc(g.a||"")}" placeholder="ör. Kasım faturası, ortak sayaç"></div>
   <div><label for="${px}not">Yönetim notu (sakinler görmez)</label><input type="text" id="${px}not" value="${esc(g.not||"")}" placeholder="ör. kime, neden ödendi"></div>
-  <div class="full"><label>Fatura / dekont (isteğe bağlı)</label>${fileIn(px+"x",".pdf,image/*")}${g.fid?`<label style="display:flex;gap:6px;align-items:center;font-weight:500;margin-top:6px"><input type="checkbox" id="${px}xdel"> Yüklü belgeyi kaldır (${esc(g.file||"belge")}) · gider kaydı silinmez</label>`:""}</div></div>`}
+  <div class="full"><label>Fatura / dekont (isteğe bağlı)</label>${fileIn(px+"x",".pdf,image/*")}${g.fid?`<label style="display:flex;gap:6px;align-items:center;font-weight:500;margin-top:6px"><input type="checkbox" id="${px}xdel"> Yüklü belgeyi kaldır (${esc(g.file||"belge")}) · gider kaydı silinmez</label>`:""}</div>${isSuper()&&g.id?`<div class="full"><label for="${px}ozel">🔒 Özel not (yalnız furkan görür)</label><input type="text" id="${px}ozel" value="${esc(ozelGider(g.id))}" placeholder="Yönetim bu notu görmez"></div>`:""}</div>`}
 function gRead(px){const v=id=>$(px+id).value.trim(),t=parseMoney(v("t")),hm=v("hm")?parseMoney(v("hm")):0,mk=v("mk")?parseMoney(v("mk")):0,p=v("p");
   if(!(t>0))return toast("Tutarı kontrol edin"),null;if(!/^\d{4}-\d{2}$/.test(p))return toast("Dönemi YYYY-AA biçiminde yazın"),null;if(isNaN(hm)||hm<0)return toast("Havale masrafını kontrol edin"),null;
   const br=$(px+"br").value;return{k:$(px+"k").value,f:v("f"),t:r2(t),hm:r2(hm),p,d:anyDate(v("d")),mk:mk>0?mk:null,br:mk>0&&br!=="—"?br:"",a:v("a"),not:v("not"),h:hSec(px+"h"),...($(px+"xdel")&&$(px+"xdel").checked?{fid:null,file:""}:{})}}
@@ -2407,6 +2407,21 @@ function renderGelirGider(){const b=$("aBody");hesapPrep();
 {const ra0=renderAdmin;renderAdmin=function(){hesapPrep();if(aTab==="hesap"){adminHead();return renderHesap()}if(aTab==="gelirgider"){adminHead();return renderGelirGider()}const r=ra0.apply(this,arguments);if(aTab==="masraf")gecikmeEkle();return r}}
 {const rg0=renderGider;renderGider=function(){hesapPrep();const r=rg0.apply(this,arguments);const b=$("aBody");if(b){b.insertAdjacentHTML("beforeend",silinenHtml());silinenBagla(b,renderGider)}return r}}
 
+/* ===== furkan süper kullanıcı: yönetimden gizli özel notlar ===== */
+let SUPER=false,DEMO_SUPER=false,OZEL={gider:{},daire:{}},ozelT;
+try{DEMO_SUPER=(typeof MODE!=="undefined"&&MODE!=="online")&&/[?&]furkan(=|&|$)/.test(location.search)}catch(e){}
+const isSuper=()=>SUPER||DEMO_SUPER;
+const ozelGider=id=>(OZEL.gider||{})[id]||"";
+const ozelDaire=n=>(OZEL.daire||{})[n]||"";
+async function ozelYukle(){if(!SUPER||typeof MODE==="undefined"||MODE!=="online"||!SES)return;try{const j=await api("ozelOku");if(j&&j.ok)OZEL={gider:(j.ozel&&j.ozel.gider)||{},daire:(j.ozel&&j.ozel.daire)||{}}}catch(e){}}
+function ozelKaydet(){OZEL.gider=OZEL.gider||{};OZEL.daire=OZEL.daire||{};if(!SUPER||typeof MODE==="undefined"||MODE!=="online"||!SES)return;clearTimeout(ozelT);ozelT=setTimeout(()=>{api("ozelYaz",{ozel:OZEL}).then(()=>toast("Özel not kaydedildi")).catch(()=>{})},500)}
+function setOzelGider(id,v){if(!id)return;OZEL.gider=OZEL.gider||{};v=(v||"").trim();if(v)OZEL.gider[id]=v;else delete OZEL.gider[id];ozelKaydet()}
+function setOzelDaire(n,v){OZEL.daire=OZEL.daire||{};v=(v||"").trim();if(v)OZEL.daire[n]=v;else delete OZEL.daire[n];ozelKaydet()}
+{const ea0=enterApp;enterApp=function(j){ea0.apply(this,arguments);SUPER=!!(j&&j.super);if(SUPER)ozelYukle().then(()=>{if(who==="admin")renderAdmin()})}}
+{const se0=sesEnd;sesEnd=function(){SUPER=false;OZEL={gider:{},daire:{}};return se0.apply(this,arguments)}}
+document.addEventListener("input",e=>{if(!isSuper())return;const t=e.target;
+  if(t.id==="ge_ozel"){const f=t.closest("[data-gsave]");if(f)setOzelGider(f.dataset.gsave,t.value)}
+  else if(t.id==="edozel"){setOzelDaire(t.dataset.n,t.value)}},true);
 if(MODE==="online")onlineBoot();else route();
 </script>
 </body></html>
