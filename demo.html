@@ -548,8 +548,8 @@ body{min-height:100vh;min-height:100dvh}
     <form id="fInvite">
       <div class="eyebrow">İlk giriş</div>
       <h2 id="invTitle">Hesabınızı oluşturun</h2>
-      <p class="hint" style="margin:0">Bu link tek kullanımlıktır. Gmail adresiniz şifrenizi unutursanız sıfırlama linki göndermek için kullanılır.</p>
-      <div><label for="ie">Gmail adresi</label><div class="inp"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><input type="email" id="ie" placeholder="ornek@gmail.com" autocomplete="email"></div></div>
+      <p class="hint" style="margin:0" id="invHint">Bu link tek kullanımlıktır. Gmail adresiniz şifrenizi unutursanız sıfırlama linki göndermek için kullanılır.</p>
+      <div id="emailRow"><label for="ie">Gmail adresi</label><div class="inp"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg><input type="email" id="ie" placeholder="ornek@gmail.com" autocomplete="email"></div></div>
       <div><label for="ip1">Şifre (en az 8 karakter)</label><div class="inp"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><input type="password" id="ip1" autocomplete="new-password"></div></div>
       <div><label for="ip2">Şifre tekrar</label><div class="inp"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><input type="password" id="ip2" autocomplete="new-password"></div></div>
       <div class="msg err" id="iErr" hidden></div>
@@ -2036,13 +2036,13 @@ let bootT=null;
 function bootRetry(){clearTimeout(bootT);const go=()=>{window.removeEventListener("online",go);clearTimeout(bootT);if(SES&&!who)onlineBoot()};
   window.addEventListener("online",go);bootT=setTimeout(go,15000)}
 function onlineRoute(){const h=decodeURIComponent(location.hash.slice(1));let m=h.match(/^davet-(\d{2})-([a-z0-9]+)$/);
-  if(m){const n=+m[1],tok=m[2];linkCheck("davetBilgi",{n,davet:tok},j=>{inv={n,kind:"davet",tok};$("invTitle").textContent="Daire "+n+" · Hesabınızı oluşturun";$("ie").value=j.email||"";$("ie").disabled=false;const ieb=$("ie").closest("div");if(ieb)ieb.hidden=false;view("vInvite")},
+  if(m){const n=+m[1],tok=m[2];linkCheck("davetBilgi",{n,davet:tok},j=>{inv={n,kind:"davet",tok};$("invTitle").textContent="Daire "+n+" · Hesabınızı oluşturun";$("ie").value=j.email||"";$("ie").disabled=false;if($("emailRow"))$("emailRow").hidden=false;if($("invHint"))$("invHint").textContent="Bu link tek kullanımlıktır. Gmail adresiniz şifrenizi unutursanız sıfırlama linki göndermek için kullanılır.";view("vInvite")},
     "Bu davet linki daha önce kullanılmış ya da yenilenmiş. Yeni link için yönetime başvurun.");return true}
   m=h.match(/^sifirla-([a-z0-9]+)$/);
-  if(m){const kod=m[1];linkCheck("sifirlaBilgi",{kod},j=>{inv={n:j.n,kind:"sifirla",tok:kod};$("invTitle").textContent="Daire "+j.n+" · Yeni şifre belirleyin";$("ie").value=j.email||"";$("ie").disabled=true;const ieb2=$("ie").closest("div");if(ieb2)ieb2.hidden=false;view("vInvite")},
+  if(m){const kod=m[1];linkCheck("sifirlaBilgi",{kod},j=>{inv={n:j.n,kind:"sifirla",tok:kod};$("invTitle").textContent="Daire "+j.n+" · Yeni şifre belirleyin";$("ie").value=j.email||"";$("ie").disabled=true;if($("emailRow"))$("emailRow").hidden=false;if($("invHint"))$("invHint").textContent="Bu link tek kullanımlıktır. Gmail adresiniz şifrenizi unutursanız sıfırlama linki göndermek için kullanılır.";view("vInvite")},
     "Bu sıfırlama linki kullanılmış ya da süresi (1 saat) dolmuş. Yeniden sıfırlama isteyebilirsiniz.");return true}
   m=h.match(/^furkankur-([a-z0-9]+)$/);
-  if(m){const kod=m[1];linkCheck("superBilgi",{davet:kod},()=>{inv={kind:"furkan",tok:kod};$("invTitle").textContent="furkan hesabını kurun";const ieb=$("ie").closest("div");if(ieb)ieb.hidden=true;$("ip1").value=$("ip2").value="";view("vInvite")},"Bu kurulum linki geçersiz ya da kullanılmış.");return true}
+  if(m){const kod=m[1];linkCheck("superBilgi",{davet:kod},()=>{inv={kind:"furkan",tok:kod};$("invTitle").textContent="furkan hesabını kurun";if($("emailRow"))$("emailRow").hidden=true;if($("invHint"))$("invHint").textContent="Bu link tek kullanımlıktır ve yalnızca bir kez şifre belirlemenizi sağlar.";$("ip1").value=$("ip2").value="";view("vInvite")},"Bu kurulum linki geçersiz ya da kullanılmış.");return true}
   if(/^kurulum(-[A-Za-z0-9_-]+)?$/.test(h)){view("vLogin");setupForm(h.slice(8));return true}
   return false}
 async function linkCheck(op,p,ok,bad){view("vLogin");loginMsg("Link kontrol ediliyor…","info");
