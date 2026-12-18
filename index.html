@@ -2056,7 +2056,7 @@ async function onlineInvite(em,p){const btn=$("fInvite").querySelector("[type=su
   catch(e){$("iErr").textContent=e.message;$("iErr").hidden=false}finally{btn.disabled=false}}
 async function onlineForgot(){const u=$("fu").value.trim(),em=$("fe").value.trim().toLowerCase();$("fErr").hidden=$("fOk").hidden=true;
   if(!u||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){$("fErr").textContent="Kullanıcı adınızı (ya da daire numaranızı) ve kayıtlı e-posta adresinizi yazın.";$("fErr").hidden=false;return}
-  try{await api("unuttum",{u,email:em});$("fOk").textContent="Bilgiler kayıtlarımızla eşleşiyorsa "+em+" adresine 1 saat geçerli bir şifre sıfırlama linki gönderdik. Gelen kutunuza ve spam klasörüne bakın.";$("fOk").hidden=false}
+  try{const j=await api("unuttum",{u,email:em});if(!j.ok){$("fErr").textContent=j.hata||"Sıfırlama linki gönderilemedi.";$("fErr").hidden=false;return}$("fOk").textContent=j.msg||("Bilgiler kayıtlarımızla eşleşiyorsa "+em+" adresine 1 saat geçerli bir şifre sıfırlama linki gönderdik. Gelen kutunuza ve spam klasörüne bakın.");$("fOk").hidden=false}
   catch(e){$("fErr").textContent=e.message;$("fErr").hidden=false}}
 function pwChangeModal(){modal("Şifre değiştir",`<form id="fPw" class="form"><div><label for="pwo">Mevcut şifre</label><input type="password" id="pwo" autocomplete="current-password"></div>
   <div><label for="pwn">Yeni şifre (en az 8 karakter)</label><input type="password" id="pwn" autocomplete="new-password"></div><div><label for="pwn2">Yeni şifre tekrar</label><input type="password" id="pwn2" autocomplete="new-password"></div>
