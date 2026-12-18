@@ -1247,7 +1247,7 @@ function editHtml(n,u,bal){const sk=sakinOf(u),sh=u.kiraci?{ad:u.ad,tel:u.tel}:{
       <button class="ghost sm" data-act="lock" data-n="${n}">${u.status==="kilitli"?"Kilidi aç":"Hesabı kilitle"}</button>
       <button class="ghost sm" data-act="asowner" data-n="${n}">Sakinin gördüğü gibi aç</button></div></div>`}
 function renderDaire(){
-  const b=$("aBody");const q=trLow(dq.trim());
+  const b=$("aBody");const q=trLow(dq.trim());pushNLoad();
   const match=n=>{if(!q)return true;const u=S.users[n];return String(n)===q||pad(n)===q||[u.ad,u.tel,u.email,u.kiraci,u.ktel,u.kadi].some(v=>trLow(v).includes(q))};
   const vals=Object.values(S.users),akt=vals.filter(u=>u.status==="aktif").length;let top=0;for(let n=1;n<=N;n++){const v=balance(n);if(v>0.5)top+=v}
   if($("aTop"))$("aTop").innerHTML=`<div class="metrics"><div class="metric"><span class="boxicon">${ic("Building2")}</span><div><small>Daire sayısı</small><strong>${N}</strong></div></div><div class="metric"><span class="boxicon green">${ic("UserRoundCheck")}</span><div><small>Aktif hesap</small><strong>${akt}<small>/ ${N}</small></strong></div></div><div class="metric"><span class="boxicon orange">${ic("Wallet")}</span><div><small>Toplam borç</small><strong>${tl(top)}</strong></div></div></div>`;
@@ -1255,20 +1255,20 @@ function renderDaire(){
   const cp=n=>`<button class="iconbtn" data-act="copy" data-n="${n}" title="Davet linkini kopyala" aria-label="Daire ${n} davet linkini kopyala">${ic("Link2")}</button>`;
   const ed=n=>`<button class="ghost sm" data-act="edit" data-n="${n}">${ic("PenLine")}Düzenle</button>`;
   let h=`<div class="dtool"><label class="search" for="dq">${ic("Search")}<input type="text" id="dq" placeholder="Daire, ad veya telefon ara" value="${esc(dq)}"></label>
-    <div class="row"><button class="ghost sm" data-act="listup">${ic("FileSpreadsheet")}Excel ile toplu güncelle</button><button class="primary sm" data-act="copyall">${ic("Link2")}Davet linkleri</button>${MODE==="online"?"":`<button class="ghost sm" data-act="reset">${MODE==="real"?"Dosyadaki verilere dön":"Demoyu sıfırla"}</button>`}</div></div>`;
+    <div class="row"><button class="ghost sm" data-act="listup">${ic("FileSpreadsheet")}Excel ile toplu güncelle</button><button class="primary sm" data-act="copyall">${ic("Link2")}Davet linkleri</button>${MODE==="online"?`<button class="ghost sm" data-act="pushgo">${ic("Bell")}Bildirim gönder</button>`:""}${MODE==="online"?"":`<button class="ghost sm" data-act="reset">${MODE==="real"?"Dosyadaki verilere dön":"Demoyu sıfırla"}</button>`}</div></div>${dFiltHtml()}`;
   if(listUp)h+=listUpHtml();
   h+=`<div class="tbl only-d"><table><thead><tr><th>Daire</th><th>Sakin</th><th>Telefon</th><th>Portal durumu</th><th class="n">Bakiye</th><th class="n">İşlemler</th></tr></thead><tbody>`;
-  for(let n=1;n<=N;n++){if(!match(n))continue;const u=S.users[n],bal=balance(n);
+  for(let n=1;n<=N;n++){if(!match(n)||!dFiltOk(n))continue;const u=S.users[n],bal=balance(n);
     const sk=sakinOf(u);h+=`<tr><td><span class="flat">${pad(n)}</span></td><td><div class="dname"><b>${esc(sk.ad)||"—"}</b><small>${u.kiraci?"Kiracı · Sahip: "+esc(u.ad||"—"):"Ev sahibi"}</small></div></td>
-      <td><div class="telrow">${esc(sk.tel)||'<span class="hint">—</span>'}${waBtn(sk.tel,sk.ad)}</div>${u.kiraci?`<div class="telrow hint">Sahip: ${esc(u.tel)||"—"}${waBtn(u.tel,u.ad)}</div>`:""}</td><td>${statusPill(u.status)}<span class="hint mono" style="display:block;margin-top:3px">${esc(kadiOf(n))}</span></td>
+      <td><div class="telrow">${esc(sk.tel)||'<span class="hint">—</span>'}${waBtn(sk.tel,sk.ad)}</div>${u.kiraci?`<div class="telrow hint">Sahip: ${esc(u.tel)||"—"}${waBtn(u.tel,u.ad)}</div>`:""}</td><td>${statusPill(u.status)}${pushPill(n)}<span class="hint mono" style="display:block;margin-top:3px">${esc(kadiOf(n))}</span></td>
       <td class="n">${balC(bal)}</td>
-      <td><div class="acts">${u.invite?cp(n):""}${ed(n)}</div></td></tr>`;
+      <td><div class="acts">${u.invite?cp(n):""}${pushBtn(n)}${ed(n)}</div></td></tr>`;
     if(openEdit===n&&!MQ.matches)h+=`<tr><td colspan="6">${editHtml(n,u,bal)}</td></tr>`;
   }
   h+="</tbody></table></div>";
-  h+='<div class="dlist only-m">';for(let n=1;n<=N;n++){if(!match(n))continue;const u=S.users[n],bal=balance(n);
-    const sk=sakinOf(u);h+=`<div class="drow" style="flex-wrap:wrap"><div class="dtop"><span class="flat">${pad(n)}</span><div class="dname" style="flex:1;min-width:0"><b>${esc(sk.ad||"—")}</b><small>${esc(sk.tel||"Telefon yok")}${u.kiraci?" · Sahip: "+esc(u.ad||"—"):""}</small></div>${statusPill(u.status)}</div>
-      <div class="dbot">${balC(bal)}<div class="acts">${waBtn(sk.tel,sk.ad)}${u.kiraci&&u.tel?'<span class="hint" style="margin-left:4px">Sahip</span>'+waBtn(u.tel,u.ad):""}${u.invite?cp(n):""}${ed(n)}</div></div>
+  h+='<div class="dlist only-m">';for(let n=1;n<=N;n++){if(!match(n)||!dFiltOk(n))continue;const u=S.users[n],bal=balance(n);
+    const sk=sakinOf(u);h+=`<div class="drow" style="flex-wrap:wrap"><div class="dtop"><span class="flat">${pad(n)}</span><div class="dname" style="flex:1;min-width:0"><b>${esc(sk.ad||"—")}</b><small>${esc(sk.tel||"Telefon yok")}${u.kiraci?" · Sahip: "+esc(u.ad||"—"):""}</small></div>${statusPill(u.status)}${pushPill(n)}</div>
+      <div class="dbot">${balC(bal)}<div class="acts">${waBtn(sk.tel,sk.ad)}${u.kiraci&&u.tel?'<span class="hint" style="margin-left:4px">Sahip</span>'+waBtn(u.tel,u.ad):""}${u.invite?cp(n):""}${pushBtn(n)}${ed(n)}</div></div>
       ${openEdit===n&&MQ.matches?`<div style="flex-basis:100%;margin-top:10px">${editHtml(n,u,bal)}</div>`:""}</div>`}
   h+='</div>';
   b.innerHTML=h;
@@ -2428,5 +2428,31 @@ document.addEventListener("input",e=>{if(!isSuper())return;const t=e.target;
   if(t.id==="ge_ozel"){const f=t.closest("[data-gsave]");if(f)setOzelGider(f.dataset.gsave,t.value)}
   else if(t.id==="edozel"){setOzelDaire(t.dataset.n,t.value)}},true);
 if(MODE==="online")onlineBoot();else route();
+
+/* ---------- Daireler: filtreler, bildirim izni, bildirim kısayolu (18.12) ---------- */
+let dFilt="tum",PUSHN=null,PUSHL=false;
+function pushNLoad(force){if(MODE!=="online"||!SES||SES.rol!=="admin")return;if((PUSHL||PUSHN)&&!force)return;PUSHL=true;
+  api("pushListe").then(j=>{const m=new Map();(j&&j.aboneler||[]).forEach(s=>{if(s.rol!=="admin"&&s.n)m.set(+s.n,(m.get(+s.n)||0)+1)});PUSHN=m;PUSHL=false;if(who==="admin"&&aTab==="daire")renderDaireKeep()}).catch(()=>{PUSHL=false})}
+function renderDaireKeep(){const a=document.activeElement,isQ=a&&a.id==="dq",pos=isQ?a.selectionStart:0,y=window.scrollY;renderDaire();const df=document.querySelector(".dfilt"),on=df&&df.querySelector(".chip.on");if(on)df.scrollLeft=on.offsetLeft-df.offsetLeft-(df.clientWidth-on.offsetWidth)/2;if(isQ){const i=$("dq");i.focus();i.setSelectionRange(pos,pos)}window.scrollTo(0,y)}
+const pushOn=n=>!!(PUSHN&&PUSHN.get(n));
+const DFILT=[["tum","Tümü",()=>true],["aktif","Aktif",n=>S.users[n].status==="aktif"],["bekliyor","Davet bekliyor",n=>S.users[n].status==="bekliyor"||!S.users[n].status],
+  ["borclu","Borçlu",n=>balance(n)>0.5],["borcyok","Borcu yok",n=>balance(n)<=0.5],["kiraci","Kiracılı",n=>!!S.users[n].kiraci],["sahip","Ev sahibi oturuyor",n=>!S.users[n].kiraci],
+  ["bil","Bildirim açık",n=>pushOn(n),1],["bilyok","Bildirim kapalı",n=>!pushOn(n),1],["kilitli","Kilitli",n=>S.users[n].status==="kilitli"]];
+function dFiltOk(n){const f=DFILT.find(x=>x[0]===dFilt);return !f||f[2](n)}
+function dFiltHtml(){const cnt=fn=>{let c=0;for(let n=1;n<=N;n++)if(fn(n))c++;return c};
+  return `<div class="dfilt" role="group" aria-label="Daire filtresi">${DFILT.filter(([k,l,fn,on])=>(!on||MODE==="online")&&(k!=="kilitli"||cnt(fn)>0||dFilt==="kilitli")).map(([k,l,fn,on])=>
+    `<button type="button" class="chip${dFilt===k?" on":""}" data-df="${k}">${l}<span>${on&&MODE==="online"&&!PUSHN?"…":cnt(fn)}</span></button>`).join("")}</div>`+
+    (MODE==="online"&&PUSHN?`<p class="hint" style="margin:6px 0 0">🔔 Bildirim açık: <b>${PUSHN.size}</b> daire (${[...PUSHN.values()].reduce((a,b)=>a+b,0)} cihaz). Bildirimi açmayanlara izin penceresini <button type="button" class="linkbtn" data-act="pushgo">Bildirim sayfasından</button> yeniden gösterebilirsiniz.</p>`:"")}
+const pushPill=n=>MODE==="online"&&pushOn(n)?`<span class="pill bell" title="${PUSHN.get(n)} cihazda bildirim açık">🔔<span class="bt"> Bildirim açık</span></span>`:"";
+const pushBtn=n=>MODE==="online"&&pushOn(n)?`<button class="iconbtn" data-act="push1" data-n="${n}" title="Bu daireye bildirim gönder" aria-label="Daire ${n} için bildirim gönder">${ic("Bell")}</button>`:"";
+function goPush(target,n){msgTab="bil";goAdmin("sms");setTimeout(()=>{const s=$("pht");if(!s)return;s.value=target;s.dispatchEvent(new Event("change",{bubbles:true}));if(n&&$("phn"))$("phn").value=n;const m=$("phm");if(m)m.focus()},0)}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-df]");if(c&&who==="admin"){dFilt=c.dataset.df;renderDaireKeep();return}
+  const p=e.target.closest('[data-act="pushgo"]');if(p&&who==="admin"){e.stopPropagation();goPush(dFilt==="borclu"?"borclu":"tum");return}
+  const o=e.target.closest('[data-act="push1"]');if(o&&who==="admin"){e.stopPropagation();goPush("daire",+o.dataset.n)}},true);
+(()=>{const st=document.createElement("style");st.textContent=`.dfilt{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;margin-top:10px;scrollbar-width:none}.dfilt::-webkit-scrollbar{display:none}
+.dfilt .chip{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid #d6dfec;background:#fff;color:#0c2244;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.dfilt .chip span{background:#eef3fb;color:#1457e8;border-radius:999px;padding:1px 7px;font-size:12px}
+.dfilt .chip.on{background:#1457e8;border-color:#1457e8;color:#fff}.dfilt .chip.on span{background:rgba(255,255,255,.22);color:#fff}
+.pill.bell{background:#eef3fb;color:#1457e8;margin-left:6px;white-space:nowrap}@media(max-width:860px){.pill.bell .bt{display:none}.pill.bell{padding:3px 7px}}`;document.head.appendChild(st)})();
 </script>
 </body></html>
