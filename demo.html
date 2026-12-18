@@ -1363,7 +1363,7 @@ function bankImport(raw,name){const{aoa,hi}=headerIdx(raw,[/tarih/,/tutar|alacak
     S.bankSeen[fp]=batch;if(t<0){x.fp=fp;x.hm=0;outs.push(x);return}
     x.tur=/demirba|ek aidat/i.test(x.acik)?"ek":/ısınma|isinma|doğalgaz|dogalgaz/i.test(x.acik)&&!/aidat/i.test(x.acik)?"isinma":"aidat";const m=bankMatch(x.gon,x.acik);
     if(m.n&&m.sure){const bd=bildirimDup(m.n,x);if(bd){bd.bankFp=fp;R.bild++;return}payRow(m.n,x,batch);R.auto.push({...x,n:m.n,how:m.how});return}
-    S.bankPending.push({id:rnd(8),fp,batch,...x,sug:m.n,how:m.how,status:"bekliyor"});R.pend++});
+    {const sk=toks(x.gon).join(" "),sn=!m.n&&sk&&S.bankSecim&&S.bankSecim[sk];S.bankPending.push({id:rnd(8),fp,batch,...x,sug:m.n||sn||0,how:sn?"bu gönderen için daha önce seçtiğiniz daire":m.how,status:"bekliyor"})}R.pend++});
   /* Giden ödemeler: komisyon ve BSMV satırları ilgili havaleye eklenir, kalanlar gidere dönüşür */
   R.out=outs.length;const isFee=x=>FEE_RE.test(x.acik)&&x.t<=500&&!GRULES.some(([re])=>re.test(x.acik)),fees=outs.filter(isFee),mains=outs.filter(x=>!isFee(x)),tk=a=>toks(a).join(" ");
   fees.forEach(f=>{const base=tk(feeBase(f.acik));R.fee++;R.feeT+=f.t;const m=base&&mains.find(y=>y.d===f.d&&tk(y.acik)===base);if(m){m.hm+=f.t;return}
@@ -1393,7 +1393,7 @@ function renderBank(){const b=$("aBody"),P=S.bankPending.filter(x=>x.status===pe
     ${R.batch?`<div class="row" style="margin-top:8px"><button class="ghost sm" data-undo="${R.batch}">Bu yüklemeyi geri al</button></div>`:`<p class="hint" style="margin:6px 0 0">Bu dosyada yeni hareket yoktu, hiçbir bakiye değişmedi.</p>`}`}
   h+=`<div class="edit" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>Eşleşmeyen havaleler</h3>
     <div class="row" style="gap:6px">${[["bekliyor","Bekleyen"],["sonra","Daha sonra"],["yoksay","Daire değil"]].map(([k,l])=>`<button class="sm ${pendShow===k?"primary":"ghost"}" data-ps="${k}">${l} (${cnt(k)})</button>`).join("")}</div></div>
-    ${P.length?`<div class="list">${P.map(x=>`<div class="li pend" style="flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:190px"><div class="t">${esc(x.gon||"—")} · <span class="plus" style="color:var(--ok)">${tl(x.t)}</span></div><div class="hint">${dd(x.d)} · ${esc(x.acik)}${x.sug?` · Öneri: Daire ${x.sug} (${esc(x.how)})`:` · ${esc(x.how)}`}</div></div>
+    ${P.length?`<div class="list">${P.map(x=>`<div class="li pend" style="flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:190px"><div class="t">${esc(x.gon||"—")} · <span class="plus" style="color:var(--ok)">${tl(x.t)}</span></div><div class="hint">${dd(x.d)} · ${esc(x.acik)}${x.selAuto&&x.sel?` · Aynı gönderen için seçtiğiniz Daire ${x.sel} getirildi, değiştirebilirsiniz`:x.sug?` · Öneri: Daire ${x.sug} (${esc(x.how)})`:` · ${esc(x.how)}`}</div></div>
       <div class="talrow"><select data-pd="${x.id}">${daireOpt(x.sel||x.sug||0)}</select><select data-pt="${x.id}">${turOpts(x.tur)}</select>
       <button class="primary sm" data-pok="${x.id}">Düş</button>${x.status!=="sonra"?`<button class="ghost sm" data-plater="${x.id}">Daha sonra</button>`:""}${x.status!=="yoksay"?`<button class="ghost sm" data-pign="${x.id}">Daire değil</button>`:`<button class="ghost sm" data-pback="${x.id}">Geri al</button>`}</div></div>`).join("")}</div>
       ${pendShow!=="yoksay"?`<div class="row" style="margin-top:10px"><button class="primary sm" id="pAll">Daire seçilenlerin hepsini düş</button><span class="hint">Seçtiğiniz gönderen bir sonraki dökümde otomatik tanınır.</span></div>`:""}`:`<p class="hint" style="margin:6px 0 0">${pendShow==="bekliyor"?"Bekleyen havale yok.":"Liste boş."}</p>`}</div>`;
@@ -1409,7 +1409,7 @@ function renderBank(){const b=$("aBody"),P=S.bankPending.filter(x=>x.status===pe
   b.querySelectorAll("[data-undo]").forEach(x=>x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz? Ödemeler silinir";return}undoBatch(x.dataset.undo)});
   b.querySelectorAll("[data-ps]").forEach(x=>x.onclick=()=>{pendShow=x.dataset.ps;renderBank()});
   const get=id=>S.bankPending.find(y=>y.id===id);
-  b.querySelectorAll("[data-pd]").forEach(x=>x.onchange=()=>{get(x.dataset.pd).sel=+x.value;save()});
+  b.querySelectorAll("[data-pd]").forEach(x=>x.onchange=()=>{const p=get(x.dataset.pd),n=+x.value,wasA=p.selAuto;p.sel=n;p.selAuto=false;const key=toks(p.gon).join(" ");let c=0;if(key){S.bankSecim=S.bankSecim||{};if(n)S.bankSecim[key]=n;else delete S.bankSecim[key];S.bankPending.forEach(y=>{if(y!==p&&y.status!=="yoksay"&&(y.sel===undefined||y.selAuto)&&toks(y.gon).join(" ")===key){y.sel=n;y.selAuto=true;c++}})}save();if(c||wasA){const y=window.scrollY;renderBank();window.scrollTo(0,y)}if(c){toast(`Aynı gönderenin ${c} havalesi de Daire ${n||"—"} olarak seçildi`)}});
   b.querySelectorAll("[data-pt]").forEach(x=>x.onchange=()=>{get(x.dataset.pt).tur=x.value;save()});
   const apply=x=>{const n=x.sel||(x.sel===undefined?x.sug:0);if(!n)return false;payRow(n,x,x.batch);const key=toks(x.gon).join(" ");if(key)S.bankMap[key]=n;S.bankPending=S.bankPending.filter(y=>y.id!==x.id);return n};
   b.querySelectorAll("[data-pok]").forEach(x=>x.onclick=()=>{const p=get(x.dataset.pok),n=apply(p);if(!n)return toast("Önce daire seçin");save();updBadges();renderBank();toast(`Daire ${n} bakiyesinden ${tl(p.t)} düşüldü`)});
