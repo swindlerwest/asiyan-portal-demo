@@ -621,6 +621,7 @@ body{min-height:100vh;min-height:100dvh}
       <button class="tab" role="tab" aria-selected="false" data-t="gider"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg><span class="l">Harcamalar</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="banka"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></svg><span class="l">Banka hareketleri</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="hesap"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg><span class="l">Kasa ve hesaplar</span></button>
+      <button class="tab" role="tab" aria-selected="false" data-t="gelirgider"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span class="l">Gelir-gider</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="belge"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg><span class="l">Belgeler</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="toplu"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg><span class="l">Toplu fatura / ısınma</span></button>
       <button class="tab" role="tab" aria-selected="false" data-t="sms"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/></svg><span class="l">Mesaj ve talepler</span></button>
@@ -689,7 +690,7 @@ function sampleRows(no){
 }
 const BIRIM={"Doğalgaz":"kWh","Elektrik (ortak)":"kWh","Su (ortak)":"m³"};
 const KALEM_G=["Doğalgaz","Elektrik (ortak)","Su (ortak)","Personel","SGK / vergi","Güvenlik","Asansör bakım","Temizlik","Bahçe bakım","Onarım","Bina malzemesi","Demirbaş","Sigorta","Yönetim giderleri","Nakit harcama","Banka masrafı","Aidat iadesi","Diğer"];
-const MORE=["hesap","belge","toplu","sms","rapor"];
+const MORE=["hesap","gelirgider","belge","toplu","sms","rapor"];
 const gTot=g=>(+g.t||0)+(+g.hm||0);
 const tlK=v=>Math.abs(v)>=1000?Math.round(+v||0).toLocaleString("tr-TR")+" ₺":tl(v);
 const fmtIn=v=>(+v||0).toLocaleString("tr-TR",{maximumFractionDigits:2});
@@ -823,7 +824,7 @@ $("fLogin").addEventListener("submit",e=>{e.preventDefault();if(MODE==="online")
   $("lErr").hidden=true;$("lp").value="";who=n;oTab="ozet";showOwner()});
 $("logout").onclick=()=>{if(MODE==="online")return cikisSor();who=null;location.hash="";if(encKey){clearTimeout(encT);encSave().then(()=>location.reload());return}view("vLogin")};
 /* ---------- Fi-Up tasarımı: üst çubuk, yan menü (mobilde çekmece), alt menü ---------- */
-const ATITLE={daire:"Daireler",masraf:"Aidat ve ödeme",gider:"Harcamalar",banka:"Banka hareketleri",hesap:"Kasa ve hesaplar",belge:"Belgeler",toplu:"Toplu fatura / ısınma",sms:"Mesaj ve talepler",rapor:"Raporlar"};
+const ATITLE={daire:"Daireler",masraf:"Aidat ve ödeme",gider:"Harcamalar",banka:"Banka hareketleri",hesap:"Kasa ve hesaplar",gelirgider:"Gelir-gider",belge:"Belgeler",toplu:"Toplu fatura / ısınma",sms:"Mesaj ve talepler",rapor:"Raporlar"};
 const bas=s=>String(s||"").trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toLocaleUpperCase("tr-TR");
 const DUY_KEY="asiyan-duyuru-gor";
 function duyYeni(){const L=S.duyuru||[];if(!L.length)return false;let g="";try{g=localStorage.getItem(DUY_KEY)||""}catch(e){}const son=L.reduce((m,x)=>x.d>m?x.d:m,"");return g?son>g:L.some(x=>isNew(x.d))}
@@ -1058,14 +1059,14 @@ $("aBody").addEventListener("click",e=>{const gt=e.target.closest("[data-gotab]"
   if(act==="copyall"){const l=[];for(let i=1;i<=N;i++)if(S.users[i].invite)l.push(`Daire ${pad(i)}: ${inviteUrl(i)}`);copy(l.join("\n"));}
   if(act==="reset"){if(b.dataset.sure){resetData();openEdit=null;showAdmin();toast(MODE==="real"?"Veriler dosyadaki haline döndü":"Deneme verileri sıfırlandı")}else{b.dataset.sure="1";b.textContent="Emin misiniz? Tekrar dokunun"}return}
   if(act==="edit"){openEdit=openEdit===n?null:n;renderAdmin()}
-  if(act==="hit"){$("ehit").value=(givenName($("esad").value)||"")+" "+b.dataset.hit;$("ehit").focus();return}
+  if(act==="hit"){$("ehit").value=(givenName($("esad").value.trim()||$("ehad").value.trim())||"")+" "+b.dataset.hit;$("ehit").focus();return}
   if(act==="saveedit"){let k=trLow($("ekadi").value.trim()).replace(/\s+/g,"");if(!k)k="daire"+pad(n);
     if(!/^[a-z0-9._\-çğıöşü]{3,30}$/.test(k))return toast("Kullanıcı adı 3-30 karakter olmalı; harf, rakam, nokta, tire kullanın");
     for(let i=1;i<=N;i++)if(i!==n&&(trLow(kadiOf(i))===k||(/^daire0*\d+$/.test(k)&&parseNo(k)===i)))return toast("Bu kullanıcı adı daire "+i+" tarafından kullanılıyor");
     if(k===ADMIN.u||k===trLow(S.adminU||""))return toast("Bu kullanıcı adı kullanılamaz");
     const pw=$("epw").value.trim();if(pw&&pw.length<6)return toast("Şifre en az 6 karakter olmalı");
     const sa=$("esad").value.trim(),st=$("estel").value.trim(),ha=$("ehad").value.trim(),ht=$("ehtel").value.trim();
-    if(ha||ht){u.ad=ha;u.tel=ht;u.kiraci=sa;u.ktel=st}else{u.ad=sa;u.tel=st;u.kiraci="";u.ktel=""}
+    u.ad=ha;u.tel=ht;u.kiraci=sa;u.ktel=st;
     u.kadi=k==="daire"+pad(n)?"":k;u.email=$("ee").value.trim().toLowerCase();u.hitap=$("ehit").value.trim();
     if(pw&&MODE==="online"){save();renderAdmin();toast("Şifre kaydediliyor…");api("sifreBelirle",{n,p:pw}).then(j=>{if(!j.ok)return toast(j.hata||"Şifre kaydedilemedi");SHOWPW[n]=pw;u.hp=true;u.status="aktif";u.invite=null;save();showAdminStats();renderAdmin();toast("Daire "+n+" şifresi kaydedildi. Yeni şifreyi sakine iletin.")}).catch(er=>toast(er.message));return}
     if(pw){u.pass=pw;u.status="aktif";u.invite=null}
@@ -1229,10 +1230,10 @@ function editHtml(n,u,bal){const sk=sakinOf(u),sh=u.kiraci?{ad:u.ad,tel:u.tel}:{
         <div><label for="ee">E-posta (şifre sıfırlama için)</label><input type="email" id="ee" value="${esc(u.email)}"></div>
         <div><label for="ehit">Hitap (girişte görünür)</label><input type="text" id="ehit" value="${esc(u.hitap||"")}" placeholder="ör. ${esc(givenName(sk.ad)||"Ahmet")} Bey">
           <div class="row" style="gap:6px;margin-top:6px"><button class="ghost sm" data-act="hit" data-hit="Bey" data-n="${n}">… Bey</button><button class="ghost sm" data-act="hit" data-hit="Hanım" data-n="${n}">… Hanım</button><span class="hint">Şu an: ${esc(hitapOf(n))}</span></div></div></div>
-      <h3>Daire sakini</h3>
-      <div class="grid2 tg"><div><label for="esad">Ad soyad</label><input type="text" id="esad" value="${esc(sk.ad)}"></div><div><label for="estel">Telefon</label><div class="telrow"><input type="text" id="estel" inputmode="tel" value="${esc(sk.tel)}">${waBtn(sk.tel,sk.ad)}</div></div></div>
-      <h3>Daire sahibi <span class="hint" style="font-weight:400">· sahibi kendisi oturuyorsa boş bırakın</span></h3>
-      <div class="grid2 tg"><div><label for="ehad">Ad soyad</label><input type="text" id="ehad" value="${esc(sh.ad)}"></div><div><label for="ehtel">Telefon</label><div class="telrow"><input type="text" id="ehtel" inputmode="tel" value="${esc(sh.tel)}">${waBtn(sh.tel,sh.ad)}</div></div></div>
+      <h3>Daire sahibi</h3>
+      <div class="grid2 tg"><div><label for="ehad">Ad soyad</label><input type="text" id="ehad" value="${esc(u.ad||"")}"></div><div><label for="ehtel">Telefon</label><div class="telrow"><input type="text" id="ehtel" inputmode="tel" value="${esc(u.tel||"")}">${waBtn(u.tel,u.ad)}</div></div></div>
+      <h3>Kiracı <span class="hint" style="font-weight:400">· daireyi kiracı kullanıyorsa doldurun; sahibi oturuyorsa boş bırakın</span></h3>
+      <div class="grid2 tg"><div><label for="esad">Ad soyad</label><input type="text" id="esad" value="${esc(u.kiraci||"")}"></div><div><label for="estel">Telefon</label><div class="telrow"><input type="text" id="estel" inputmode="tel" value="${esc(u.ktel||"")}">${waBtn(u.ktel,u.kiraci)}</div></div></div>
       <div class="row"><button class="primary sm" data-act="saveedit" data-n="${n}">Bilgileri kaydet</button>${sk.tel&&(u.invite||pwOf(n))?waBtn(sk.tel,sk.ad,girisMsg(n)).replace(">WhatsApp</a>",">"+(u.invite?"Davet linkini":"Giriş bilgilerini")+" WhatsApp ile gönder</a>"):""}</div>
       <h3 style="margin-top:6px">Bakiye güncelle</h3>
       <div class="grid2"><div><label for="bdt">İşlem</label><select id="bdt"><option value="borc">Borç ekle (tahakkuk)</option><option value="alacak">Alacak / ödeme düş</option><option value="devir">Devir bakiyesini bu tutara ayarla</option></select></div>
@@ -2399,7 +2400,11 @@ function silinenBagla(root,rer){const d=root.querySelector("#silDet");if(d)d.ont
     S.giderPending.push({id:rnd(8),fp:it.fp,batch:"geri",d:it.d,gon:it.gon,acik:it.acik,t:it.t,hm:0,sug:null,status:"bekliyor"});S.bankSeen[it.fp]="geri";save();updBadges();rer();toast("Banka hareketleri > Sınıflandırılmayan giden ödemeler'e eklendi")})}
 
 /* ---------- Bağlantılar ---------- */
-{const ra0=renderAdmin;renderAdmin=function(){hesapPrep();if(aTab==="hesap"){adminHead();return renderHesap()}const r=ra0.apply(this,arguments);if(aTab==="masraf")gecikmeEkle();return r}}
+function renderGelirGider(){const b=$("aBody");hesapPrep();
+  b.innerHTML=`<p class="hint" style="margin:0 0 10px">Eski yönetimden devralınan bakiyeden (devir) bugüne kadar hesaba giren tahsilatlar ve yapılan tüm giderler ay ay. Sakin isimleri gizli; giderlerde sizin yazdığınız açıklama görünür. Yalnız yönetim görür.</p>
+  <div class="sum3"><div><small>Devir bakiyesi</small><b>${tl(r2(+S.kasa0||0))}</b></div><div><small>Bugünkü kasa</small><b>${tl(hesapBakiye("banka"))}</b></div><div><small>Daire</small><b>${N}</b></div></div>`+giderView();
+  b.querySelectorAll("[data-hmonth]").forEach(x=>x.onclick=()=>{hf.m=x.dataset.hmonth;hf.k="";hf.q="";aTab="gider";syncTabs("aTabs","gider");renderAdmin();window.scrollTo(0,0)})}
+{const ra0=renderAdmin;renderAdmin=function(){hesapPrep();if(aTab==="hesap"){adminHead();return renderHesap()}if(aTab==="gelirgider"){adminHead();return renderGelirGider()}const r=ra0.apply(this,arguments);if(aTab==="masraf")gecikmeEkle();return r}}
 {const rg0=renderGider;renderGider=function(){hesapPrep();const r=rg0.apply(this,arguments);const b=$("aBody");if(b){b.insertAdjacentHTML("beforeend",silinenHtml());silinenBagla(b,renderGider)}return r}}
 
 if(MODE==="online")onlineBoot();else route();
