@@ -1747,7 +1747,7 @@ function renderGider(){const b=$("aBody"),L=gFiltered(true),pend=S.giderPending.
   b.querySelectorAll("[data-gsave]").forEach(fm=>fm.onsubmit=async e=>{e.preventDefault();const g=S.gider.find(y=>y.id===fm.dataset.gsave),v=gRead("ge_");if(!g||!v)return;
     const f=$("ge_x").files[0];if(f){const fid=await storeFile(f,"fatura");if(fid){v.fid=fid;v.file=f.name}}Object.assign(g,v);save();gEdit=null;renderGider();toast("Gider güncellendi")})}
 function harcamaOwner(){const L=gFiltered(false);return`<div class="seg">${[["liste","Harcamalar"],["ozet","Aylık gelir-gider"],["borc","Site borçları"]].map(([k,l])=>`<button class="sm ${hSeg===k?"primary":"ghost"}" data-hseg="${k}">${l}</button>`).join("")}</div>`+
-  (hSeg==="borc"?borcOzet()+borcTablo(false):hSeg==="liste"?`<p class="hint" style="margin:0 0 10px">Sitenin tüm harcamaları kalem ve açıklamasıyla: faturalar, maaşlar, onarımlar ve banka masrafları. Kayıtları yönetim girer.</p>${harcamaFilters(false)}${harcamaSummary(L)}<div>${L.map(g=>hxItem(g,false)).join("")||'<p class="hint">Bu filtreye uyan harcama yok.</p>'}</div>`:giderView())}
+  (hSeg==="borc"?borcOzet()+borcTablo(false)+sabitHtml(false):hSeg==="liste"?`<p class="hint" style="margin:0 0 10px">Sitenin tüm harcamaları kalem ve açıklamasıyla: faturalar, maaşlar, onarımlar ve banka masrafları. Kayıtları yönetim girer.</p>${harcamaFilters(false)}${harcamaSummary(L)}<div>${L.map(g=>hxItem(g,false)).join("")||'<p class="hint">Bu filtreye uyan harcama yok.</p>'}</div>`:giderView())}
 
 /* ---------- Toplu Excel raporları (aylık / yıllık, bizim liste düzeni) ---------- */
 let EJP=null;
@@ -2416,10 +2416,11 @@ function renderGelirGider(){const b=$("aBody");hesapPrep();
 /* ===== Site borçları: yönetim elle girer, sakinler Harcamalar > Site borçları'nda görür ===== */
 let bForm=null;
 function borcPrep(){if(!Array.isArray(S.borclar))S.borclar=[]}
+const isSabit=x=>x.tip==="sabit",borcList=()=>(borcPrep(),S.borclar.filter(x=>!isSabit(x))),sabitList=()=>(borcPrep(),S.borclar.filter(isSabit));
 const borcKalan=x=>r2((+x.t||0)-(+x.od||0));
-function borcOzet(){borcPrep();const L=S.borclar,top=r2(L.reduce((a,x)=>a+(+x.t||0),0)),od=r2(L.reduce((a,x)=>a+(+x.od||0),0)),kal=r2(L.reduce((a,x)=>a+Math.max(0,borcKalan(x)),0));
+function borcOzet(){const L=borcList(),top=r2(L.reduce((a,x)=>a+(+x.t||0),0)),od=r2(L.reduce((a,x)=>a+(+x.od||0),0)),kal=r2(L.reduce((a,x)=>a+Math.max(0,borcKalan(x)),0));
   return`<p class="hint" style="margin:0 0 10px">Sitenin firmalara, kişilere ve kurumlara olan borçları. Kayıtları yönetim girer; ödendikçe güncellenir.</p><div class="sum3"><div><small>Kalan borç</small><b style="color:var(${kal>0.004?"--bad":"--ok"})">${tl(kal)}</b></div><div><small>Toplam borç</small><b>${tl(top)}</b></div><div><small>Ödenen</small><b>${tl(od)}</b></div></div>`}
-function borcTablo(admin){borcPrep();const L=[...S.borclar].sort((a,b)=>{const pa=borcKalan(a)>0.004?0:1,pb=borcKalan(b)>0.004?0:1;return pa-pb||String(a.vade||a.d||"").localeCompare(String(b.vade||b.d||""))});
+function borcTablo(admin){const L=[...borcList()].sort((a,b)=>{const pa=borcKalan(a)>0.004?0:1,pb=borcKalan(b)>0.004?0:1;return pa-pb||String(a.vade||a.d||"").localeCompare(String(b.vade||b.d||""))});
   if(!L.length)return`<p class="hint">Kayıtlı site borcu yok.</p>`;
   return`<div class="tbl"><table><thead><tr><th>Kime</th><th>Açıklama</th><th>Tarih</th><th>Son ödeme</th><th class="n">Tutar</th><th class="n">Ödenen</th><th class="n">Kalan</th><th>Görsel</th>${admin?"<th></th>":""}</tr></thead><tbody>${L.map(x=>{const k=borcKalan(x);return`<tr><td>${esc(x.kime||"")}</td><td>${esc(x.a||"")}</td><td>${x.d?dd(x.d):""}</td><td>${x.vade?dd(x.vade):"—"}</td><td class="n">${tl(+x.t||0)}</td><td class="n">${tl(+x.od||0)}</td><td class="n" style="font-weight:600;color:var(${k>0.004?"--bad":"--ok"})">${k>0.004?tl(k):"Ödendi"}</td><td>${x.fid?`<button class="ghost sm" type="button" data-bfile="${esc(x.fid)}">📎 Gör</button>`:""}</td>${admin?`<td><button class="ghost sm" data-bed="${x.id}">Düzenle</button></td>`:""}</tr>`}).join("")}</tbody></table></div>`}
 function renderBorc(){borcPrep();const b=$("aBody"),t0=today(),X=bForm&&bForm!=="yeni"?S.borclar.find(x=>x.id===bForm):null;if(bForm&&bForm!=="yeni"&&!X)bForm=null;
@@ -2431,7 +2432,7 @@ function renderBorc(){borcPrep();const b=$("aBody"),t0=today(),X=bForm&&bForm!==
     <div><label for="bo">Ödenen (TL)</label><input type="text" id="bo" inputmode="decimal" value="${v.od?fmtIn(v.od):""}" placeholder="0"></div>
     <div><label for="bf">Ekran görüntüsü / belge (isteğe bağlı)</label><input type="file" id="bf" accept="image/*,application/pdf">${v.fid?`<div class="hint" style="margin-top:4px">Yüklü görsel var · <button class="ghost sm" type="button" data-bfile="${esc(v.fid)}">Gör</button> <label style="display:inline;font-weight:400"><input type="checkbox" id="bfDel"> Görseli kaldır</label></div>`:""}</div></div>
     <div class="row"><button class="primary sm" type="submit">Kaydet</button>${X?`<button class="ghost sm" type="button" id="bOde">Tamamı ödendi</button><button class="ghost sm" type="button" id="bSil">Borcu sil</button>`:""}<button class="ghost sm" type="button" id="bVaz">Vazgeç</button></div></form>`}
-  b.innerHTML=h+borcTablo(true);
+  b.innerHTML=h+borcTablo(true)+sabitHtml(true);bindSabit();
   $("bYeni").onclick=()=>{bForm=bForm==="yeni"?null:"yeni";renderBorc()};
   b.querySelectorAll("[data-bed]").forEach(x=>x.onclick=()=>{bForm=x.dataset.bed;renderBorc();window.scrollTo(0,0)});
   if($("fB")){$("bVaz").onclick=()=>{bForm=null;renderBorc()};
@@ -2442,6 +2443,29 @@ function renderBorc(){borcPrep();const b=$("aBody"),t0=today(),X=bForm&&bForm!==
       const o={kime,a:$("ba").value.trim(),t:r2(t),od:r2(od),d,vade:vade||"",fid};if(X)Object.assign(X,o);else S.borclar.push(Object.assign({id:rnd(8)},o));save();bForm=null;renderBorc();toast(X?"Borç güncellendi":"Borç eklendi, sakinler görebilir")};
     if($("bOde"))$("bOde").onclick=()=>{X.od=r2(+X.t||0);save();bForm=null;renderBorc();toast("Borç ödendi olarak işaretlendi")};
     if($("bSil"))$("bSil").onclick=()=>{if(!confirm("Bu borç kaydı silinsin mi?"))return;S.borclar=S.borclar.filter(x=>x.id!==X.id);save();bForm=null;renderBorc();toast("Borç silindi")}}}
+
+/* Aylık sabit maliyetler (S.borclar içinde tip:"sabit"; borç toplamına girmez) */
+let sForm=null;
+function sabitHtml(admin){const L=sabitList().sort((a,b)=>(+a.gun||99)-(+b.gun||99)||String(a.ad).localeCompare(String(b.ad),"tr")),top=r2(L.reduce((a,x)=>a+(+x.t||0),0)),X=admin&&sForm&&sForm!=="yeni"?L.find(x=>x.id===sForm):null;
+  let h=`<div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--line,#e3e8f2)"><h3 style="margin:0 0 6px">Aylık sabit maliyetler</h3><p class="hint" style="margin:0 0 10px">Sitenin her ay düzenli ödediği giderler (personel, asansör bakımı, temizlik, elektrik, su vb.).${admin?" Sakinler de bu listeyi görür.":""}</p>
+    <div class="sum3"><div><small>Aylık toplam</small><b>${tl(top)}</b></div><div><small>Yıllık toplam</small><b>${tl(r2(top*12))}</b></div><div><small>Daire başına aylık</small><b>${tl(r2(top/N))}</b></div></div>`;
+  if(admin){h+=`<div class="row" style="gap:6px;margin:6px 0 10px"><button class="primary sm" type="button" id="sYeni">${sForm==="yeni"?"Formu kapat":"+ Sabit gider ekle"}</button></div>`;
+    if(sForm&&(sForm==="yeni"||X)){const v=X||{};h+=`<form id="fS" class="edit" style="margin:0 0 14px"><h3>${X?"Sabit gideri düzenle":"Yeni sabit gider"}</h3><div class="grid2">
+      <div><label for="sa">Gider kalemi</label><input type="text" id="sa" value="${esc(v.ad||"")}" placeholder="ör. Kapıcı maaşı, asansör bakımı"></div><div><label for="st">Aylık tutar (TL)</label><input type="text" id="st" inputmode="decimal" value="${v.t!=null?fmtIn(v.t):""}" placeholder="ör. 25.000,00"></div>
+      <div><label for="sk">Kime ödeniyor (isteğe bağlı)</label><input type="text" id="sk" value="${esc(v.kime||"")}" placeholder="ör. firma ya da kişi adı"></div><div><label for="sg">Ödeme günü (isteğe bağlı)</label><input type="number" id="sg" min="1" max="31" value="${v.gun||""}" placeholder="ör. 5"></div>
+      <div class="full"><label for="sn">Not (isteğe bağlı)</label><input type="text" id="sn" value="${esc(v.a||"")}" placeholder="ör. SGK dahil, KDV dahil"></div></div>
+      <div class="row"><button class="primary sm" type="submit">Kaydet</button>${X?`<button class="ghost sm" type="button" id="sSil">Sil</button>`:""}<button class="ghost sm" type="button" id="sVaz">Vazgeç</button></div></form>`}}
+  if(!L.length)return h+`<p class="hint">Henüz sabit gider girilmedi.</p></div>`;
+  return h+`<div class="tbl"><table><thead><tr><th>Gider kalemi</th><th>Kime</th><th>Ödeme günü</th><th>Not</th><th class="n">Aylık tutar</th>${admin?"<th></th>":""}</tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.ad||"")}</td><td>${esc(x.kime||"")}</td><td>${x.gun?"Her ayın "+(+x.gun)+"'i":"—"}</td><td>${esc(x.a||"")}</td><td class="n" style="font-weight:600">${tl(+x.t||0)}</td>${admin?`<td><button class="ghost sm" type="button" data-sed="${x.id}">Düzenle</button></td>`:""}</tr>`).join("")}<tr><td colspan="4"><b>Toplam</b></td><td class="n"><b>${tl(top)}</b></td>${admin?"<td></td>":""}</tr></tbody></table></div></div>`}
+function bindSabit(){const b=$("aBody");if(!$("sYeni"))return;
+  $("sYeni").onclick=()=>{sForm=sForm==="yeni"?null:"yeni";renderBorc()};
+  b.querySelectorAll("[data-sed]").forEach(x=>x.onclick=()=>{sForm=x.dataset.sed;renderBorc();$("fS")&&$("fS").scrollIntoView({block:"center"})});
+  if(!$("fS"))return;const X=sForm!=="yeni"?S.borclar.find(x=>x.id===sForm):null;
+  $("sVaz").onclick=()=>{sForm=null;renderBorc()};
+  $("fS").onsubmit=e=>{e.preventDefault();const ad=$("sa").value.trim(),t=parseMoney($("st").value),g=$("sg").value.trim()?parseInt($("sg").value,10):0;
+    if(!ad)return toast("Gider kalemini yazın");if(!(t>0))return toast("Aylık tutarı kontrol edin");if(g&&(g<1||g>31))return toast("Ödeme günü 1-31 arası olmalı");
+    const o={tip:"sabit",ad,t:r2(t),kime:$("sk").value.trim(),gun:g||"",a:$("sn").value.trim()};if(X)Object.assign(X,o);else S.borclar.push(Object.assign({id:rnd(8)},o));save();sForm=null;renderBorc();toast(X?"Sabit gider güncellendi":"Sabit gider eklendi")};
+  if($("sSil"))$("sSil").onclick=()=>{if(!confirm("Bu sabit gider silinsin mi?"))return;S.borclar=S.borclar.filter(x=>x.id!==X.id);save();sForm=null;renderBorc();toast("Sabit gider silindi")}}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-bfile]");if(b){e.preventDefault();viewFile(b.dataset.bfile,"Borç görseli")}});
 {const ra1=renderAdmin;renderAdmin=function(){if(aTab==="borc"){adminHead();return renderBorc()}return ra1.apply(this,arguments)}}
 
