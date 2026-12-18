@@ -941,6 +941,55 @@ function giderView(){const E=kasaEntries(),ms=[...new Set(E.map(e=>e.d.slice(0,7
       ${S.gider.some(g=>g.p===m)?`<button class="linkbtn" data-hmonth="${m}" style="margin-top:6px">${ayAd(m)} harcama detayları</button>`:""}</details>
     <p class="hint" style="margin:6px 0 0">Kalan = devreden + gelir − gider: ${tl(dev)} + ${tl(gel)} − ${tl(gid)} = <b>${tl(kasa)}</b></p>`)});
   return `<p class="hint" style="margin:0 0 4px">Her ay hesaba giren tahsilatlar, yapılan giderler (banka masrafları dahil) ve ay sonunda kasada kalan tutar.</p>`+out.join("")}
+/* Sade hesap dökümü: istenen ay | ait olduğu ay | tutar | ödenen | ödeme tarihi | durum */
+function hesapSatirlar(n){
+  const R=[...(S.rows[n]||[])].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0),out=[];
+  const isPay=x=>x.k==="Ödeme"&&+x.o>0,ay1=d=>{const [y,m]=String(d).slice(0,7).split("-").map(Number);return m===12?(y+1)+"-01":y+"-"+String(m+1).padStart(2,"0")};
+  const ayK=p=>AYLAR[+String(p).split("-")[1]-1]||p,dt=L=>[...new Set(L)].map(dd).join(", ");
+  const fifo=(G,P)=>{P.forEach(p=>{let r=+p.o;for(const g of G){const k=r2(g.t-g.o);if(k<=0.004)continue;const a=Math.min(k,r);g.o=r2(g.o+a);g.ds.push(p.d);r=r2(r-a);if(r<=0.004)break}
+    if(r>0.004){const g=G[G.length-1]||null;if(g){g.o=r2(g.o+r);g.ds.push(p.d)}else G.fazla=r2((G.fazla||0)+r)}})};
+  // Eski dönem
+  const E=R.filter(x=>x.k==="Eski dönem borcu"),EP=R.filter(x=>isPay(x)&&x.tur==="eski"),dk=(R.find(x=>Array.isArray(x.dokum))||{}).dokum;
+  const eRem=r2(E.reduce((s,x)=>s+(+x.t||0)-(+x.o||0),0)-EP.reduce((s,x)=>s+(+x.o),0));
+  if(dk){const D=dk.map(a=>({ay:a[0],ait:a[1],t:+a[2],o:+a[3],tar:a[4]||"",st:a[5]||"",eski:1}));
+    let fark=r2(D.filter(x=>!x.st).reduce((s,x)=>s+x.t-x.o,0)-eRem);
+    if(fark>0.5){const son=EP.length?dd(EP[EP.length-1].d):"";for(const x of D){if(x.st)continue;const k=r2(x.t-x.o);if(k<=0)continue;const a=Math.min(k,fark);x.o=r2(x.o+a);if(son&&!x.tar.includes(son))x.tar=(x.tar?x.tar+", ":"")+son;fark=r2(fark-a);if(fark<=0.004)break}}
+    D.forEach(x=>out.push(x));
+    if(fark<-0.5)out.push({ay:"Diğer eski dönem borcu",ait:"–",t:-fark,o:0,tar:"",eski:1});
+  }else if(E.length){const G=E.map(x=>({ay:"Eski dönem borcu",ait:String(x.a||"").replace(/^Eski yönetim dönemi aidat \+ yakıt \(?|\)$/g,"")||"–",t:+x.t||0,o:+x.o||0,ds:[],eski:1}));fifo(G,EP);G.forEach(g=>{g.tar=dt(g.ds);out.push(g)})}
+  // Yeni dönem aidat + ısınma (ay ay)
+  const AG={};R.filter(x=>(x.k==="Aidat"||x.k==="Isınma")&&+x.t).forEach(x=>{const p=String(x.d).slice(0,7);(AG[p]=AG[p]||{ay:ayK(ay1(x.d))+" (yeni yönetim)",ait:ayK(p),t:0,o:0,ds:[]}).t=r2(AG[p].t+(+x.t))});
+  const AL=Object.keys(AG).sort().map(k=>AG[k]);fifo(AL,R.filter(x=>isPay(x)&&!["ek","eski"].includes(x.tur)));
+  AL.forEach(g=>{g.tar=dt(g.ds);out.push(g)});
+  // Demirbaş
+  const DM=R.filter(x=>x.k==="Demirbaş - ek aidat"&&+x.t);if(DM.length){const G=[{ay:"Ek 5.000 (demirbaş)",ait:"–",t:r2(DM.reduce((s,x)=>s+(+x.t),0)),o:0,ds:[]}];fifo(G,R.filter(x=>isPay(x)&&x.tur==="ek"));G[0].tar=dt(G[0].ds);out.push(G[0])}
+  // Diğer (gecikme bedeli, bakiye düzeltme vb.)
+  R.filter(x=>!["Ödeme","Aidat","Isınma","Demirbaş - ek aidat","Eski dönem borcu"].includes(x.k)&&(+x.t||+x.o)).forEach(x=>{const v=r2((+x.t||0)-(+x.o||0));
+    out.push({ay:x.k,ait:"–",t:v,o:0,tar:dd(x.d),not:x.a||"",diger:1})});
+  // Ödeme satırında tutar dışı kalan (ör. ödeme > borç) ile toplamı denkleştir
+  const bal=r2(R.reduce((s,x)=>s+(+x.t||0)-(+x.o||0),0)),sum=r2(out.filter(x=>!x.st).reduce((s,x)=>s+x.t-x.o,0));
+  if(Math.abs(bal-sum)>0.5)out.push({ay:bal<sum?"Fazla / dağıtılmamış ödeme":"Diğer",ait:"–",t:r2(bal-sum),o:0,tar:"",diger:1});
+  return{out,bal}}
+function hesapDurum(x){const k=r2(x.t-x.o);
+  if(x.st)return`<span class="pill src">${esc(x.st)}</span>`;
+  if(x.diger)return x.t<0?'<span class="pill ok">Alacak</span>':'<span class="pill warn">Ek tutar</span>';
+  if(k<-0.5)return'<span class="pill ok">Fazla ödendi</span>';
+  if(k<=0.5)return'<span class="pill ok">Ödendi</span>';
+  if(x.o>0)return`<span class="pill warn">${tl(k)} eksik</span>`;
+  return'<span class="pill bad">Ödenmedi</span>'}
+function hesapDokum(n){const {out,bal}=hesapSatirlar(n);if(!out.length)return"";
+  const eski=out.filter(x=>x.eski),yeni=out.filter(x=>!x.eski);
+  const tr=x=>`<tr${x.st?' style="color:var(--muted)"':""}><td><b>${esc(x.ay)}</b></td><td>${esc(x.ait)}</td><td class="n">${x.t?tl(x.t):"—"}</td><td class="n">${x.diger?"":x.o?tl(x.o):"—"}</td><td>${esc(x.tar||"—")}${x.not?`<br><span class="hint">${esc(x.not)}</span>`:""}</td><td>${hesapDurum(x)}</td></tr>`;
+  const ara=t=>`<tr><td colspan="6" style="background:#f5f8fd;font-weight:700;color:var(--navy,#0c2244)">${t}</td></tr>`;
+  const mob=x=>`<div class="li"><div><div class="t">${esc(x.ay)}${x.ait&&x.ait!=="–"?` <span class="hint">(${esc(x.ait)} tüketimi)</span>`:""}</div><div class="hint">Tutar ${x.t?tl(x.t):"—"}${x.diger?"":` · Ödenen ${x.o?tl(x.o):"—"}`}${x.tar?" · "+esc(x.tar):""}</div>${x.not?`<div class="hint">${esc(x.not)}</div>`:""}</div><div>${hesapDurum(x)}</div></div>`;
+  const mobAra=t=>`<div class="hint" style="font-weight:700;padding:10px 0 2px">${t}</div>`;
+  const toplam=`<div class="row" style="justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:10px;border-top:2px solid #e3e9f3"><b>${bal>0.5?"Toplam borç":bal<-0.5?"Alacağınız":"Borcunuz yok"}</b><h3 style="margin:0;color:${bal>0.5?"#b94b08":"var(--ok)"}">${tl(Math.abs(bal))}</h3></div>`;
+  return`<div class="card" style="margin-bottom:12px"><h4 style="margin:0 0 4px">Hesap özeti</h4>
+  <p class="hint" style="margin:0 0 8px">"İstenen ay" tutarın istendiği aydır, "ait olduğu ay" o ayın ısınma tüketimidir. Eski yönetim dönemi borçları banka kayıtlarından tek tek çıkarılmıştır.</p>
+  <div class="tbl only-d" style="margin-top:0"><table><thead><tr><th>İstenen ay</th><th>Ait olduğu ay</th><th class="n">Tutar</th><th class="n">Ödenen</th><th>Ödeme tarihi</th><th>Durum</th></tr></thead><tbody>
+  ${eski.length?ara("Eski yönetim dönemi")+eski.map(tr).join(""):""}${yeni.length?ara("Yeni yönetim dönemi")+yeni.map(tr).join(""):""}</tbody></table></div>
+  <div class="list only-m" style="flex-direction:column">${eski.length?mobAra("Eski yönetim dönemi")+eski.map(mob).join(""):""}${yeni.length?mobAra("Yeni yönetim dönemi")+yeni.map(mob).join(""):""}</div>
+  ${toplam}</div><h4 style="margin:6px 0 8px">Tüm hareketler</h4>`}
 function renderOwner(){
   const n=curOwner;let h="";$("oTitle").textContent=oTab==="ozet"?"Hoş geldiniz, "+hitapOf(n):OTITLE[oTab];$("oSub").textContent=oTab==="ozet"?"Aşiyan Evleri paneli · Daire "+pad(n):"Daire "+pad(n)+" · Aşiyan Evleri";
   if(oTab==="ozet"){$("oBody").innerHTML=ownerHome(n);return}
@@ -956,7 +1005,7 @@ function renderOwner(){
       return`<div class="li"><div><div class="t">${esc(x.tur)} · ${/^\d{4}-\d{2}$/.test(x.p)?ayAd(x.p):esc(x.p)}</div><div class="hint">${x.ilk!=null&&x.ilk!==""?(+x.ilk).toLocaleString("tr-TR")+" → "+(+x.son).toLocaleString("tr-TR")+" · ":""}${u!=null?"<b>"+u.toLocaleString("tr-TR")+" "+esc(x.b||"")+"</b>":""}</div></div><div class="amt">${tl(x.tutar)}</div></div>`}).join("")+'</div>'}
   if(oTab==="gider"){$("oBody").innerHTML='<div class="card">'+harcamaOwner()+'</div>';bindHarcama($("oBody"),renderOwner);return}
   if(oTab==="belge")h=docsTable();
-  let top="";if(oTab==="tuk"){const g={};(S.tuk[n]||[]).forEach(x=>{if(!x.donem)return;const k=x.p+"|"+x.donem;g[k]=(g[k]||0)+(+x.tutar||0)});
+  let top=oTab==="aidat"?hesapDokum(n):"";if(oTab==="tuk"){const g={};(S.tuk[n]||[]).forEach(x=>{if(!x.donem)return;const k=x.p+"|"+x.donem;g[k]=(g[k]||0)+(+x.tutar||0)});
     top=Object.keys(g).sort().reverse().map(k=>{const [p,dn]=k.split("|");return`<div class="card" style="margin-bottom:12px"><div class="hint">${esc(dn)} dönemi (${esc(/^\d{4}-\d{2}$/.test(p)?ayAd(p):p)})</div><div class="row" style="justify-content:space-between;align-items:baseline"><b>Isınma ve sıcak su toplamı</b><h4 style="margin:0">${tl(+g[k].toFixed(2))}</h4></div><div class="hint">Sayaç firmasının gider paylaşım bildirgesinden. 5.000 TL aidat bu tutara dahil değildir.</div></div>`}).join("")}
   $("oBody").innerHTML=top+'<div class="card"><div class="tbl" style="margin-top:0">'+h+'</div></div>';
 }
