@@ -1432,6 +1432,7 @@ function bankImport(raw,name){const{aoa,hi}=headerIdx(raw,[/tarih/,/tutar|alacak
     S.bankSeen[fp]=batch;if(ref)S.bankSeen[ref]=batch;if(t<0){x.fp=fp;x.hm=0;outs.push(x);return}
     x.tur=/demirba|ek aidat/i.test(x.acik)?"ek":/ısınma|isinma|doğalgaz|dogalgaz/i.test(x.acik)&&!/aidat/i.test(x.acik)?"isinma":"aidat";const m=bankMatch(x.gon,x.acik);
     {const bc=bildirimAday(x,m);if(bc){if(bc.status==="onay"){bc.bankFp=fp;const rr=(S.rows[bc.n]||[]).find(y=>y.bildId===bc.id&&!y.bankFp)||(elleOdeme(x,bc.n,batch,7)[0]||{}).y;if(rr)rr.bankFp=fp;R.bild++;return}
+      {const el=elleOdeme(x,bc.n,batch,7);if(el.length){const y=el[0].y;y.bankFp=fp;y.bildId=bc.id;bc.status="onay";bc.bankFp=fp;bc.oto=batch;R.elle=(R.elle||0)+1;return}}
       payRow(bc.n,x,batch);const pr=S.rows[bc.n][S.rows[bc.n].length-1];pr.bildId=bc.id;bc.status="onay";bc.bankFp=fp;bc.oto=batch;R.bildOto=(R.bildOto||0)+1;R.auto.push({...x,n:bc.n,how:"sakin ödeme bildirimiyle eşleşti"});
       pushSessiz("Ödemeniz onaylandı",tl(x.t)+" tutarındaki ödemeniz hesabınıza işlendi. Güncel borcunuz: {borc}",bc.n,"odeme");return}}
     {const el=m.n?elleOdeme(x,m.n,batch,7):[];if(el.length){const y=el[0].y;y.bankFp=fp;if(y.bildId){const b=S.bildirim.find(z=>z.id===y.bildId);if(b&&!b.bankFp)b.bankFp=fp}R.elle=(R.elle||0)+1;return}}
