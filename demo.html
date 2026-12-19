@@ -1403,6 +1403,12 @@ function bankVar(x,batch){const g=toks(x.gon).join(" ");if(!g)return false;const
   for(let n=1;n<=N;n++)if((S.rows[n]||[]).some(y=>y.k==="Ödeme"&&y.bk&&y.bk!==batch&&y.d===x.d&&Math.abs((+y.o||0)-x.t)<0.01&&toks(String(y.a||"").replace(/^.*banka \(|\)$/g,"")).join(" ")===g))return true;return false}
 /* Elle (ya da bildirimle) girilmiş, bankaya bağlanmamış aynı tutarlı ödemeler: önce bu daire, sonra tüm daireler */
 function elleOdeme(x,n,batch,gun){const ms=(gun||3)*864e5,out=[];for(let i=1;i<=N;i++){if(n&&i!==n)continue;(S.rows[i]||[]).forEach(y=>{if(y.k==="Ödeme"&&!y.bankFp&&y.bk!==batch&&(!y.bk||y.bk==="elle")&&Math.abs((+y.o||0)-x.t)<0.01&&Math.abs(new Date(y.d)-new Date(x.d))<=ms)out.push({n:i,y})})}return out}
+/* Banka havalesine uyan sakin ödeme bildirimi (onaylı ya da bekleyen): aynı tutar, en çok 6 gün fark */
+function bildirimAday(x,m){const C=S.bildirim.filter(y=>(y.status==="onay"||y.status==="bekliyor")&&!y.bankFp&&Math.abs((+y.t||0)-x.t)<0.01&&Math.abs(new Date(y.d)-new Date(x.d))<=6*864e5);
+  if(m.n){const c=C.filter(y=>y.n===m.n);if(c.length)return c.find(y=>y.status==="onay")||c[0];if(m.sure)return null}
+  return C.length===1?C[0]:null}
+/* Bildirim onaylanırken: bu daireye bankadan aynı tutarda düşülmüş ve bir bildirime bağlanmamış ödeme var mı */
+function bankOdemeVar(r){return(S.rows[r.n]||[]).find(y=>y.k==="Ödeme"&&y.bk&&!y.bildId&&Math.abs((+y.o||0)-r.t)<0.01&&Math.abs(new Date(y.d)-new Date(r.d))<=6*864e5)||null}
 let bankRes=null;
 function bankImport(raw,name){const{aoa,hi}=headerIdx(raw,[/tarih/,/tutar|alacak|borç|borc|miktar/]);if(hi<0){bankRes={err:"Başlık satırı bulunamadı."};return renderBank()}
   const head=aoa[hi].map(String),c={d:findCol(head,/tarih/),a:findCol(head,/açıklama|aciklama|detay|işlem|islem/),g:findCol(head,/gönderen|gonderen|karşı|karsi|ad soyad|unvan/),t:findCol(head,/tutar|gelen|miktar/),al:findCol(head,/alacak/),bo:findCol(head,/^borç|^borc/),b:findCol(head,/bakiye/)};
@@ -1415,15 +1421,19 @@ function bankImport(raw,name){const{aoa,hi}=headerIdx(raw,[/tarih/,/tutar|alacak
     if(isNaN(t)||!t||(c.d>=0&&!/\d/.test(String(r[c.d]??""))))return;
     const acik=c.a>=0?String(r[c.a]??"").trim():"";let gon=c.g>=0?String(r[c.g]??"").trim():"";
     if(!gon&&acik)gon=acik.split(/\s+-\s+/)[0].replace(/^(fast|eft|havale|virman)\s*[:\-]?\s*/i,"").trim();
+    const rawD=c.d>=0&&!(r[c.d] instanceof Date)?String(r[c.d]??"").trim():"",ref=/\d{1,2}[.:]\d{2}[.:]\d{2}/.test(rawD.slice(10))?"ref:"+(t<0?"o|":"i|")+rawD+"|"+Math.abs(t).toFixed(2):"";
     const x={d:anyDate(c.d>=0?r[c.d]:""),gon,acik,t:Math.abs(t),bak:c.b>=0?String(r[c.b]??"").trim():""};if(S.bankUntil&&x.d&&x.d<=S.bankUntil){R.old++;return}
-    {const y=+x.d.slice(0,4);if(!(y>=2020&&y<=2100)){R.bad++;return}const b=x.bak&&bNum(x.bak);if(b&&seenIx[(t<0?"o:":"")+x.d+"|"+x.t.toFixed(2)+"|"+b]){R.dup++;return}
+    {const y=+x.d.slice(0,4);if(!(y>=2020&&y<=2100)){R.bad++;return}if(ref&&S.bankSeen[ref]){R.dup++;return}const b=x.bak&&bNum(x.bak);if(b&&seenIx[(t<0?"o:":"")+x.d+"|"+x.t.toFixed(2)+"|"+b]){R.dup++;return}
       if(t>0&&bankVar(x,batch)){R.dup++;return}}
     const base=(t<0?"o:":"")+fpOf(x,0).slice(0,-2);const k=seenK[base]=(seenK[base]||0)+1;const fp=(t<0?"o:":"")+fpOf(x,k);
     if(S.bankSeen[fp]){R.dup++;return}
-    S.bankSeen[fp]=batch;if(t<0){x.fp=fp;x.hm=0;outs.push(x);return}
+    S.bankSeen[fp]=batch;if(ref)S.bankSeen[ref]=batch;if(t<0){x.fp=fp;x.hm=0;outs.push(x);return}
     x.tur=/demirba|ek aidat/i.test(x.acik)?"ek":/ısınma|isinma|doğalgaz|dogalgaz/i.test(x.acik)&&!/aidat/i.test(x.acik)?"isinma":"aidat";const m=bankMatch(x.gon,x.acik);
-    {const el=m.n?elleOdeme(x,m.n,batch,7):[];if(el.length){el[0].y.bankFp=fp;R.elle=(R.elle||0)+1;return}}
-    if(m.n&&m.sure){const bd=bildirimDup(m.n,x);if(bd){bd.bankFp=fp;R.bild++;return}payRow(m.n,x,batch);R.auto.push({...x,n:m.n,how:m.how});return}
+    {const bc=bildirimAday(x,m);if(bc){if(bc.status==="onay"){bc.bankFp=fp;const rr=(S.rows[bc.n]||[]).find(y=>y.bildId===bc.id&&!y.bankFp)||(elleOdeme(x,bc.n,batch,7)[0]||{}).y;if(rr)rr.bankFp=fp;R.bild++;return}
+      payRow(bc.n,x,batch);const pr=S.rows[bc.n][S.rows[bc.n].length-1];pr.bildId=bc.id;bc.status="onay";bc.bankFp=fp;bc.oto=batch;R.bildOto=(R.bildOto||0)+1;R.auto.push({...x,n:bc.n,how:"sakin ödeme bildirimiyle eşleşti"});
+      pushSessiz("Ödemeniz onaylandı",tl(x.t)+" tutarındaki ödemeniz hesabınıza işlendi. Güncel borcunuz: {borc}",bc.n,"odeme");return}}
+    {const el=m.n?elleOdeme(x,m.n,batch,7):[];if(el.length){const y=el[0].y;y.bankFp=fp;if(y.bildId){const b=S.bildirim.find(z=>z.id===y.bildId);if(b&&!b.bankFp)b.bankFp=fp}R.elle=(R.elle||0)+1;return}}
+    if(m.n&&m.sure){payRow(m.n,x,batch);R.auto.push({...x,n:m.n,how:m.how});return}
     {const el=elleOdeme(x,0,batch,0.5);if(el.length&&el.length<=2)x.uyari="Dikkat: "+el.map(e=>"Daire "+e.n+" ("+dd(e.y.d)+")").join(", ")+" için bu tutarda elle girilmiş ödeme var. Aynı havaleyse Düş yerine Daire değil deyin."}
     {const sk=toks(x.gon).join(" "),sn=!m.n&&sk&&S.bankSecim&&S.bankSecim[sk];S.bankPending.push({id:rnd(8),fp,batch,...x,sug:m.n||sn||0,how:sn?"bu gönderen için daha önce seçtiğiniz daire":m.how,status:"bekliyor"})}R.pend++});
   /* Giden ödemeler: komisyon ve BSMV satırları ilgili havaleye eklenir, kalanlar gidere dönüşür */
@@ -1442,14 +1452,15 @@ function undoBatch(id){for(let n=1;n<=N;n++)S.rows[n]=S.rows[n].filter(x=>x.bk!=
   S.gider=S.gider.filter(g=>g.bk!==id);S.gider.forEach(g=>{if(g.hmLog){g.hmLog.filter(h=>h.bk===id).forEach(h=>g.hm=r2((+g.hm||0)-h.v));g.hmLog=g.hmLog.filter(h=>h.bk!==id)}
     if(g.linkBk===id){g.hm=r2((+g.hm||0)-(+g.hmLink||0));delete g.fp;delete g.linkBk;delete g.hmLink;delete g.kim;delete g.ka}});
   S.giderPending=S.giderPending.filter(x=>x.batch!==id);
-  Object.keys(S.bankSeen).forEach(k=>{if(S.bankSeen[k]===id){delete S.bankSeen[k];S.bildirim.forEach(b=>{if(b.bankFp===k)delete b.bankFp})}});
+  S.bildirim.forEach(b=>{if(b.oto===id){b.status="bekliyor";delete b.oto;delete b.bankFp}});
+  Object.keys(S.bankSeen).forEach(k=>{if(S.bankSeen[k]===id){delete S.bankSeen[k];S.bildirim.forEach(b=>{if(b.bankFp===k)delete b.bankFp});for(let n=1;n<=N;n++)(S.rows[n]||[]).forEach(y=>{if(y.bankFp===k)delete y.bankFp})}});
   S.bankPending=S.bankPending.filter(x=>x.batch!==id);S.bankBatches=S.bankBatches.filter(x=>x.id!==id);save();bankRes=null;updBadges();renderBank();toast("Yükleme geri alındı")}
 let pendShow="bekliyor";
 function renderBank(){const b=$("aBody"),P=S.bankPending.filter(x=>x.status===pendShow),cnt=s=>S.bankPending.filter(x=>x.status===s).length;
   let h=bildirimHtml()+`<div class="form"><h3>Banka dökümü yükle</h3><p class="hint" style="margin:0">Bankadan indirdiğiniz hesap hareketleri Excel'ini yükleyin. Açıklamada daire no, gönderenin tam adı ya da daha önce eşlediğiniz gönderen varsa ödeme <b>otomatik</b> o dairenin borcundan düşer. Giden ödemeler gidere dönüşür; havale komisyonu ve BSMV satırları ilgili ödemenin masrafı olarak kendiliğinden düşülür. Emin olunamayanlar aşağıdaki kutulara gelir. Ay içinde aynı dökümü ya da üst üste binen dökümleri tekrar yükleyebilirsiniz: daha önce işlenen havaleler tanınır ve ikinci kez sayılmaz.</p>
     <div class="row">${fileIn("bkf",".xlsx,.xls,.csv,.txt")}<button class="ghost sm" id="bkS">Örnek döküm 1</button><button class="ghost sm" id="bkS2">Örnek döküm 2 (üst üste binen)</button></div></div>`;
   if(bankRes&&bankRes.err)h+=`<div class="msg err" style="margin-top:12px">${esc(bankRes.err)}</div>`;
-  if(bankRes&&!bankRes.err){const R=bankRes;h+=`<div class="msg ok" style="margin-top:12px"><b>${esc(R.name)}</b>: ${R.auto.length} ödeme otomatik düşüldü${R.pend?`, ${R.pend} havale eşleşmedi (aşağıda)`:""}${R.dup?`, ${R.dup} hareket daha önce yüklenmişti ve atlandı`:""}${R.bad?`, ${R.bad} satırın tarihi okunamadı ve atlandı`:""}${R.old?`, ${R.old} hareket ${dd(S.bankUntil)} ve öncesine ait (listelere zaten işlendi) ve atlandı`:""}${R.bild?`, ${R.bild} havale sakin bildirimiyle zaten işlenmişti`:""}${R.elle?`, ${R.elle} havale daha önce elle girilen ödemeyle eşleşti ve tekrar düşülmedi`:""}${R.gAuto.length?`, ${R.gAuto.length} giden ödeme gidere eklendi`:""}${R.gLink?`, ${R.gLink} giden ödeme elle girilmiş giderle eşleşti`:""}${R.fee?`, ${R.fee} banka masrafı satırı (${tl(R.feeT)}) otomatik düşüldü`:""}${R.gPend?`, ${R.gPend} giden ödeme sınıflandırma bekliyor (aşağıda)`:""}.</div>
+  if(bankRes&&!bankRes.err){const R=bankRes;h+=`<div class="msg ok" style="margin-top:12px"><b>${esc(R.name)}</b>: ${R.auto.length} ödeme otomatik düşüldü${R.pend?`, ${R.pend} havale eşleşmedi (aşağıda)`:""}${R.dup?`, ${R.dup} hareket daha önce yüklenmişti ve atlandı`:""}${R.bad?`, ${R.bad} satırın tarihi okunamadı ve atlandı`:""}${R.old?`, ${R.old} hareket ${dd(S.bankUntil)} ve öncesine ait (listelere zaten işlendi) ve atlandı`:""}${R.bild?`, ${R.bild} havale sakin bildirimiyle zaten işlenmişti`:""}${R.bildOto?`, ${R.bildOto} bekleyen sakin bildirimi banka hareketiyle eşleşip onaylandı`:""}${R.elle?`, ${R.elle} havale daha önce elle girilen ödemeyle eşleşti ve tekrar düşülmedi`:""}${R.gAuto.length?`, ${R.gAuto.length} giden ödeme gidere eklendi`:""}${R.gLink?`, ${R.gLink} giden ödeme elle girilmiş giderle eşleşti`:""}${R.fee?`, ${R.fee} banka masrafı satırı (${tl(R.feeT)}) otomatik düşüldü`:""}${R.gPend?`, ${R.gPend} giden ödeme sınıflandırma bekliyor (aşağıda)`:""}.</div>
     ${R.gAuto.length?`<details style="margin-top:8px"><summary>Gidere eklenenler (${R.gAuto.length})</summary><div class="list">${R.gAuto.map(g=>`<div class="li"><div><div class="t">${esc(g.k)} · ${esc(g.f)}</div><div class="hint">${dd(g.d)} · ${esc(g.ka)}${+g.hm?" · masraf "+tl(g.hm):""}</div></div><div class="amt" style="color:var(--bad)">−${tl(gTot(g))}</div></div>`).join("")}</div></details>`:""}
     ${R.auto.length?`<details style="margin-top:8px"><summary>Otomatik düşülenler (${R.auto.length})</summary><div class="list">${R.auto.map(x=>`<div class="li"><div><div class="t">Daire ${x.n} · ${esc(x.gon)}</div><div class="hint">${dd(x.d)} · ${esc(x.acik)} · ${esc(x.how)}</div></div><div class="amt plus">+${tl(x.t)}</div></div>`).join("")}</div></details>`:""}
     ${R.batch?`<div class="row" style="margin-top:8px"><button class="ghost sm" data-undo="${R.batch}">Bu yüklemeyi geri al</button></div>`:`<p class="hint" style="margin:6px 0 0">Bu dosyada yeni hareket yoktu, hiçbir bakiye değişmedi.</p>`}`}
@@ -1648,12 +1659,13 @@ function renderSms(){const b=$("aBody");const open=S.talep.filter(x=>x.status===
 
 /* ---------- Sakin ödeme bildirimleri (yönetim) ---------- */
 function bildirimHtml(){const P=S.bildirim.filter(x=>x.status==="bekliyor");if(!P.length)return"";
-  return `<div class="edit" style="margin-bottom:16px"><h3>Sakin ödeme bildirimleri (${P.length} bekliyor)</h3><div class="list">${P.map(x=>`<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><div class="t">Daire ${x.n} · ${tl(x.t)} · ${TUR_AD[x.tur]||"Aidat + ısınma"}</div><div class="hint">${esc(S.users[x.n].ad||"")} · ödeme ${dd(x.d)}${x.not?" · "+esc(x.not):""}</div></div>
+  return `<div class="edit" style="margin-bottom:16px"><h3>Sakin ödeme bildirimleri (${P.length} bekliyor)</h3><div class="list">${P.map(x=>`<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:200px"><div class="t">Daire ${x.n} · ${tl(x.t)} · ${TUR_AD[x.tur]||"Aidat + ısınma"}</div><div class="hint">${esc(S.users[x.n].ad||"")} · ödeme ${dd(x.d)}${x.not?" · "+esc(x.not):""}</div>${bankOdemeVar(x)?`<div class="hint" style="color:#b94b08;font-weight:600">Bu tutar banka dökümünden zaten düşülmüş. Onaylarsanız tekrar düşülmez.</div>`:""}</div>
     <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost sm" data-bv="${x.id}">Dekont</button><button class="primary sm" data-bok="${x.id}">Onayla</button><button class="ghost sm" data-bno="${x.id}">Reddet</button></div></div>`).join("")}</div>
     <p class="hint" style="margin:6px 0 0">Onaylanan bildirim bakiyeden düşülür. Aynı havale sonra banka dökümünde gelirse otomatik olarak "zaten işlendi" diye atlanır.</p></div>`}
 function bindBildirim(b){b.querySelectorAll("[data-bv]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bv);viewFile(r.fid,"Dekont · Daire "+r.n)});
-  b.querySelectorAll("[data-bok]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bok);r.status="onay";
-    S.rows[r.n].push({id:rnd(6),d:r.d,k:"Ödeme",tur:r.tur,a:(TUR_OD[r.tur]||"Aidat + ısınma")+" ödemesi · sakin bildirimi",t:0,o:r.t});save();updBadges();renderBank();toast("Daire "+r.n+" ödemesi onaylandı");
+  b.querySelectorAll("[data-bok]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bok);const br=bankOdemeVar(r);r.status="onay";
+    if(br){br.bildId=r.id;r.bankFp="satir:"+(br.id||"");save();updBadges();renderBank();toast("Bu ödeme banka dökümünden zaten düşülmüştü, ikinci kez düşülmedi");return}
+    S.rows[r.n].push({id:rnd(6),d:r.d,k:"Ödeme",tur:r.tur,a:(TUR_OD[r.tur]||"Aidat + ısınma")+" ödemesi · sakin bildirimi",t:0,o:r.t,bildId:r.id});save();updBadges();renderBank();toast("Daire "+r.n+" ödemesi onaylandı");
     pushSessiz("Ödemeniz onaylandı",tl(r.t)+" tutarındaki ödemeniz hesabınıza işlendi. Güncel borcunuz: {borc}",r.n,"odeme")});
   b.querySelectorAll("[data-bno]").forEach(x=>x.onclick=()=>{const r=S.bildirim.find(y=>y.id===x.dataset.bno);if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}r.status="red";r.cevap="Hesaba ulaşmadı, yönetimle görüşün";save();updBadges();renderBank()})}
 
