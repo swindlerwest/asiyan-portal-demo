@@ -767,13 +767,16 @@ function bankVar(x,batch){const g=toks(x.gon).join(" ");if(!g)return false;const
   if(S.bankPending.some(y=>y.batch!==batch&&ayni(y)&&toks(y.gon).join(" ")===g))return true;
   for(let n=1;n<=N;n++)if((S.rows[n]||[]).some(y=>y.k==="Ödeme"&&y.bk&&y.bk!==batch&&y.d===x.d&&Math.abs((+y.o||0)-x.t)<0.01&&toks(String(y.a||"").replace(/^.*banka \(|\)$/g,"")).join(" ")===g))return true;return false}
 /* Elle (ya da bildirimle) girilmiş, bankaya bağlanmamış aynı tutarlı ödemeler: önce bu daire, sonra tüm daireler */
-function elleOdeme(x,n,batch,gun){const ms=(gun||3)*864e5,out=[];for(let i=1;i<=N;i++){if(n&&i!==n)continue;(S.rows[i]||[]).forEach(y=>{if(y.k==="Ödeme"&&!y.bankFp&&y.bk!==batch&&(!y.bk||y.bk==="elle")&&Math.abs((+y.o||0)-x.t)<0.01&&Math.abs(new Date(y.d)-new Date(x.d))<=ms)out.push({n:i,y})})}return out}
+/* Sakinin yazdığı tutar bankaya gelenden kuruş/lira farklı olabilir: 2 TL'ye kadar fark aynı ödeme sayılır, kayıt banka tutarına eşitlenir */
+const TUT_TOL=2;
+function esitle(y,x){if(y&&Math.abs((+y.o||0)-x.t)>0.004){y.oIlk=+y.o;y.o=x.t;y.a=(y.a||"")+" (bankaya gelen "+tl(x.t)+")"}}
+function elleOdeme(x,n,batch,gun){const ms=(gun||3)*864e5,out=[];for(let i=1;i<=N;i++){if(n&&i!==n)continue;(S.rows[i]||[]).forEach(y=>{if(y.k==="Ödeme"&&!y.bankFp&&y.bk!==batch&&(!y.bk||y.bk==="elle")&&Math.abs((+y.o||0)-x.t)<=TUT_TOL&&Math.abs(new Date(y.d)-new Date(x.d))<=ms)out.push({n:i,y})})}return out}
 /* Banka havalesine uyan sakin ödeme bildirimi (onaylı ya da bekleyen): aynı tutar, en çok 6 gün fark */
-function bildirimAday(x,m){const C=S.bildirim.filter(y=>(y.status==="onay"||y.status==="bekliyor")&&!y.bankFp&&Math.abs((+y.t||0)-x.t)<0.01&&Math.abs(new Date(y.d)-new Date(x.d))<=6*864e5);
+function bildirimAday(x,m){const C=S.bildirim.filter(y=>(y.status==="onay"||y.status==="bekliyor")&&!y.bankFp&&Math.abs((+y.t||0)-x.t)<=TUT_TOL&&Math.abs(new Date(y.d)-new Date(x.d))<=6*864e5);
   if(m.n){const c=C.filter(y=>y.n===m.n);if(c.length)return c.find(y=>y.status==="onay")||c[0];if(m.sure)return null}
   return C.length===1?C[0]:null}
 /* Bildirim onaylanırken: bu daireye bankadan aynı tutarda düşülmüş ve bir bildirime bağlanmamış ödeme var mı */
-function bankOdemeVar(r){return(S.rows[r.n]||[]).find(y=>y.k==="Ödeme"&&y.bk&&!y.bildId&&Math.abs((+y.o||0)-r.t)<0.01&&Math.abs(new Date(y.d)-new Date(r.d))<=6*864e5)||null}
+function bankOdemeVar(r){return(S.rows[r.n]||[]).find(y=>y.k==="Ödeme"&&y.bk&&!y.bildId&&Math.abs((+y.o||0)-r.t)<=TUT_TOL&&Math.abs(new Date(y.d)-new Date(r.d))<=6*864e5)||null}
 let bankRes=null;
 function bankImport(raw,name){const{aoa,hi}=headerIdx(raw,[/tarih/,/tutar|alacak|borç|borc|miktar/]);if(hi<0){bankRes={err:"Başlık satırı bulunamadı."};return renderBank()}
   const head=aoa[hi].map(String),c={d:findCol(head,/tarih/),a:findCol(head,/açıklama|aciklama|detay|işlem|islem/),g:findCol(head,/gönderen|gonderen|karşı|karsi|ad soyad|unvan/),t:findCol(head,/tutar|gelen|miktar/),al:findCol(head,/alacak/),bo:findCol(head,/^borç|^borc/),b:findCol(head,/bakiye/)};
@@ -794,11 +797,11 @@ function bankImport(raw,name){const{aoa,hi}=headerIdx(raw,[/tarih/,/tutar|alacak
     if(S.bankSeen[fp]){R.dup++;return}
     S.bankSeen[fp]=batch;if(ref)S.bankSeen[ref]=batch;if(t<0){x.fp=fp;x.hm=0;outs.push(x);return}
     x.tur=/demirba|ek aidat/i.test(x.acik)?"ek":/ısınma|isinma|doğalgaz|dogalgaz/i.test(x.acik)&&!/aidat/i.test(x.acik)?"isinma":"aidat";const m=bankMatch(x.gon,x.acik);
-    {const bc=bildirimAday(x,m);if(bc){if(bc.status==="onay"){bc.bankFp=fp;const rr=(S.rows[bc.n]||[]).find(y=>y.bildId===bc.id&&!y.bankFp)||(elleOdeme(x,bc.n,batch,7)[0]||{}).y;if(rr)rr.bankFp=fp;R.bild++;return}
-      {const el=elleOdeme(x,bc.n,batch,7);if(el.length){const y=el[0].y;y.bankFp=fp;y.bildId=bc.id;bc.status="onay";bc.bankFp=fp;bc.oto=batch;R.elle=(R.elle||0)+1;return}}
+    {const bc=bildirimAday(x,m);if(bc){if(bc.status==="onay"){bc.bankFp=fp;const rr=(S.rows[bc.n]||[]).find(y=>y.bildId===bc.id&&!y.bankFp)||(elleOdeme(x,bc.n,batch,7)[0]||{}).y;if(rr){rr.bankFp=fp;esitle(rr,x)}R.bild++;return}
+      {const el=elleOdeme(x,bc.n,batch,7);if(el.length){const y=el[0].y;y.bankFp=fp;esitle(y,x);y.bildId=bc.id;bc.status="onay";bc.bankFp=fp;bc.oto=batch;R.elle=(R.elle||0)+1;return}}
       payRow(bc.n,x,batch);const pr=S.rows[bc.n][S.rows[bc.n].length-1];pr.bildId=bc.id;bc.status="onay";bc.bankFp=fp;bc.oto=batch;R.bildOto=(R.bildOto||0)+1;R.auto.push({...x,n:bc.n,how:"sakin ödeme bildirimiyle eşleşti"});
       pushSessiz("Ödemeniz onaylandı",tl(x.t)+" tutarındaki ödemeniz hesabınıza işlendi. Güncel borcunuz: {borc}",bc.n,"odeme");return}}
-    {const el=m.n?elleOdeme(x,m.n,batch,7):[];if(el.length){const y=el[0].y;y.bankFp=fp;if(y.bildId){const b=S.bildirim.find(z=>z.id===y.bildId);if(b&&!b.bankFp)b.bankFp=fp}R.elle=(R.elle||0)+1;return}}
+    {const el=m.n?elleOdeme(x,m.n,batch,7):[];if(el.length){const y=el[0].y;y.bankFp=fp;esitle(y,x);if(y.bildId){const b=S.bildirim.find(z=>z.id===y.bildId);if(b&&!b.bankFp)b.bankFp=fp}R.elle=(R.elle||0)+1;return}}
     if(m.n&&m.sure){payRow(m.n,x,batch);R.auto.push({...x,n:m.n,how:m.how});return}
     {const el=elleOdeme(x,0,batch,0.5);if(el.length&&el.length<=2)x.uyari="Dikkat: "+el.map(e=>"Daire "+e.n+" ("+dd(e.y.d)+")").join(", ")+" için bu tutarda elle girilmiş ödeme var. Aynı havaleyse Düş yerine Daire değil deyin."}
     {const sk=toks(x.gon).join(" "),sn=!m.n&&sk&&S.bankSecim&&S.bankSecim[sk];S.bankPending.push({id:rnd(8),fp,batch,...x,sug:m.n||sn||0,how:sn?"bu gönderen için daha önce seçtiğiniz daire":m.how,status:"bekliyor"})}R.pend++});
@@ -819,7 +822,7 @@ function undoBatch(id){for(let n=1;n<=N;n++)S.rows[n]=S.rows[n].filter(x=>x.bk!=
     if(g.linkBk===id){g.hm=r2((+g.hm||0)-(+g.hmLink||0));delete g.fp;delete g.linkBk;delete g.hmLink;delete g.kim;delete g.ka}});
   S.giderPending=S.giderPending.filter(x=>x.batch!==id);
   S.bildirim.forEach(b=>{if(b.oto===id){b.status="bekliyor";delete b.oto;delete b.bankFp}});
-  Object.keys(S.bankSeen).forEach(k=>{if(S.bankSeen[k]===id){delete S.bankSeen[k];S.bildirim.forEach(b=>{if(b.bankFp===k)delete b.bankFp});for(let n=1;n<=N;n++)(S.rows[n]||[]).forEach(y=>{if(y.bankFp===k)delete y.bankFp})}});
+  Object.keys(S.bankSeen).forEach(k=>{if(S.bankSeen[k]===id){delete S.bankSeen[k];S.bildirim.forEach(b=>{if(b.bankFp===k)delete b.bankFp});for(let n=1;n<=N;n++)(S.rows[n]||[]).forEach(y=>{if(y.bankFp===k){delete y.bankFp;if(y.oIlk!=null){y.o=y.oIlk;delete y.oIlk;y.a=String(y.a||"").replace(/ \(bankaya gelen [^)]*\)$/,"")}}})}});
   S.bankPending=S.bankPending.filter(x=>x.batch!==id);S.bankBatches=S.bankBatches.filter(x=>x.id!==id);save();bankRes=null;updBadges();renderBank();toast("Yükleme geri alındı")}
 let pendShow="bekliyor";
 function renderBank(){const b=$("aBody"),P=S.bankPending.filter(x=>x.status===pendShow),cnt=s=>S.bankPending.filter(x=>x.status===s).length;
