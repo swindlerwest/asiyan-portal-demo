@@ -756,7 +756,11 @@ function gClassify(x){const key=toks(x.gon).join(" ");if(key&&S.giderMap[key])re
   const m=bankMatch(x.gon,"");if(m.n&&m.sure)return{k:"iade",n:m.n,f:"",a:"",sure:false,how:"alıcı daire "+m.n+" sakini"};
   return null}
 function giderDup(x){return S.gider.find(g=>!g.fp&&g.src!=="banka"&&Math.abs((+g.t||0)-x.t)<0.01&&Math.abs(new Date(gDate(g))-new Date(x.d))<=7*864e5)||null}
-function addBankGider(x,c,batch,per){const g={id:rnd(6),p:per||x.d.slice(0,7),d:x.d,k:c.k,f:c.f||x.gon,a:c.a||"",t:x.t,hm:r2(x.hm||0),bk:batch,fp:x.fp,kim:x.gon,ka:x.acik,src:"banka"};S.gider.push(g);return g}
+/* Adı gider kaydında görünmesin istenen alıcılar (S.gizliAlici: ad anahtarları). Tutar, tarih ve açıklama kalır, alıcı adı yazılmaz. */
+const gizliAlici=gon=>{const k=toks(gon).join(" ");return!!k&&(S.gizliAlici||[]).includes(k)};
+const gizliAciklama=a=>/bsmv|vergi/i.test(a)?"Havale BSMV (vergi)":/komisyon/i.test(a)?"Havale komisyonu":"";
+function addBankGider(x,c,batch,per){const g={id:rnd(6),p:per||x.d.slice(0,7),d:x.d,k:c.k,f:c.f||x.gon,a:c.a||"",t:x.t,hm:r2(x.hm||0),bk:batch,fp:x.fp,kim:x.gon,ka:x.acik,src:"banka"};
+  if(gizliAlici(x.gon)){if(toks(g.f).join(" ")===toks(x.gon).join(" "))g.f="";g.kim="";g.ka="";if(toks(g.a).join(" ").includes(toks(x.gon).join(" ")))g.a=gizliAciklama(g.a);g.gizli=1}S.gider.push(g);return g}
 function daireOpt(sel){return`<option value="0">Daire seçin</option>${Array.from({length:N},(_,k)=>k+1).map(k=>`<option value="${k}"${sel===k?" selected":""}>Daire ${k} · ${esc((S.users[k].ad||"").split(" ").slice(-1)[0])}</option>`).join("")}`}
 /* Aynı gün, aynı tutar ve aynı gönderenle bankadan zaten düşülmüş ya da bekleyen havale var mı */
 function bankVar(x,batch){const g=toks(x.gon).join(" ");if(!g)return false;const ayni=y=>y.d===x.d&&Math.abs((+y.t||+y.o||0)-x.t)<0.01;
