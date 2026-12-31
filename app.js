@@ -405,6 +405,7 @@ let aTab="daire",openEdit=null,bulk=null;
 function showAdmin(){
   const vals=Object.values(S.users);
   $("aStats").textContent=`${vals.filter(u=>u.status==="aktif").length} aktif · ${vals.filter(u=>u.status==="bekliyor").length} davet bekliyor · ${vals.filter(u=>u.status==="kilitli").length} kilitli`;
+  if(typeof gecikmeOto==="function"&&gecikmeOto())save();
   renderAdmin();view("vAdmin");updBadges();
 }
 function statusPill(s){return s==="aktif"?'<span class="pill ok">Aktif</span>':s==="kilitli"?'<span class="pill bad">Kilitli</span>':'<span class="pill warn">Davet bekliyor</span>'}
@@ -1710,7 +1711,7 @@ const HTUR={banka:"Banka",kasa:"Kasa",avans:"İş avansı"};
 function hesapPrep(){
   if(!Array.isArray(S.hesap)||!S.hesap.length)S.hesap=[{id:"banka",ad:"Akbank",tur:"banka",ac:0,acT:""},{id:"kasa",ad:"Merkez kasa",tur:"kasa",ac:0,acT:""}];
   if(!Array.isArray(S.virman))S.virman=[];if(!Array.isArray(S.cop))S.cop=[];
-  const G=S.gecikme||{};S.gecikme={oran:G.oran!=null?G.oran:5,turler:Object.assign({aidat:true,ek:true,eski:false},G.turler||{}),bas:G.bas||"2026-12-01",gun:+G.gun||0};
+  const G=S.gecikme||{};S.gecikme={oran:Math.min(GK_MAX,G.oran!=null?+G.oran:GK_MAX),turler:Object.assign({aidat:true,ek:false,eski:false},G.turler||{},G.oto==null?{ek:false}:{}),bas:G.bas||"2026-12-01",gun:+G.gun||0,oto:G.oto==null?true:!!G.oto,muaf:G.muaf||{},son:G.son||""};
 }
 const hAd=id=>{hesapPrep();const h=S.hesap.find(x=>x.id===id);return h?h.ad:"Banka"};
 const hesapOpts=sel=>{hesapPrep();return S.hesap.map(h=>`<option value="${h.id}"${h.id===sel?" selected":""}>${esc(h.ad)} · ${HTUR[h.tur]||""}</option>`).join("")};
@@ -1811,11 +1812,16 @@ async function hesapXls(H,dev,L,from,to){if(typeof ExcelJS==="undefined"&&typeof
 /* ---------- Gecikme bedeli: hesaplanır, yönetim isterse yansıtır ---------- */
 const gunFark=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const aySonu=d=>{const[y,m]=String(d).split("-").map(Number);return y+"-"+pad(m)+"-"+pad(new Date(y,m,0).getDate())};
-function vadeOf(x){if(x.so)return x.so;const g=+S.gecikme.gun||0;return g>0?String(x.d).slice(0,8)+pad(Math.min(g,28)):aySonu(x.d)}
+/* Vade: aidat/ısınma satırının tarihi ait olduğu aydır, borç bir sonraki ay istenir; son ödeme günü istendiği ayın son günü (ya da ayarlanan gün). Demirbaş/eski dönem satırı istendiği ayın tarihini taşır. */
+const GK_MAX=5; /* KMK md. 20: aylık %5, üstü uygulanamaz */
+const ayEkle=(d,k)=>{const[y,m]=String(d).split("-").map(Number),t=new Date(y,m-1+k,1);return t.getFullYear()+"-"+pad(t.getMonth()+1)+"-01"};
+function vadeOf(x){if(x.so)return x.so;const g=+S.gecikme.gun||0,ist=rowTur(x)==="aidat"?ayEkle(x.d,1):String(x.d).slice(0,8)+"01";return g>0?ist.slice(0,8)+pad(Math.min(g,28)):aySonu(ist)}
+/* Gecikme işleyen borç: tahakkuk satırları. Bakiye düzeltme, gecikme bedeli ve iade satırlarına işlemez. */
+const gkBorc=x=>+x.t>0&&!x.gz&&!/düzeltme|gecikme|iade/i.test(x.k||"");
 const GTUR={aidat:"Aidat + ısınma",ek:EK,eski:ESKI};
 function gecikmeHesap(n,son){hesapPrep();const G=S.gecikme,r=(+G.oran||0)/100/30,bas=G.bas||"2000-01-01",R={};son=son||today();
   ["aidat","ek","eski"].forEach(tur=>{const all=(S.rows[n]||[]).filter(x=>rowTur(x)===tur),rows=all.filter(x=>!x.gz&&x.d<=son);
-    const ev=[...rows.filter(x=>+x.t>0).map(x=>({d:x.d,borc:+x.t,st:[vadeOf(x),bas].sort()[1]})),...rows.filter(x=>+x.o>0).map(x=>({d:x.d,od:+x.o}))]
+    const ev=[...rows.filter(gkBorc).map(x=>({d:x.d,borc:+x.t,st:[vadeOf(x),bas].sort()[1]})),...rows.filter(x=>+x.o>0).map(x=>({d:x.d,od:+x.o}))]
       .sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.borc?-1:1));
     const open=[];let faiz=0,kredi=0;
     const acc=to=>open.forEach(o=>{const fr=o.last&&o.last>o.st?o.last:o.st,g=gunFark(fr,to);if(g>0&&o.rem>0.005)faiz+=o.rem*r*g;if(!o.last||to>o.last)o.last=to});
@@ -1825,32 +1831,43 @@ function gecikmeHesap(n,son){hesapPrep();const G=S.gecikme,r=(+G.oran||0)/100/30
     const yans=r2(all.filter(x=>x.gz).reduce((s,x)=>s+(+x.t||0)-(+x.o||0),0)),asil=r2(open.reduce((s,o)=>s+o.rem,0)-kredi);
     R[tur]={asil,faiz:G.turler[tur]?r2(faiz):0,yans,kalan:G.turler[tur]?Math.max(0,r2(faiz-yans)):0}});
   R.top={asil:r2(R.aidat.asil+R.ek.asil+R.eski.asil),yans:r2(R.aidat.yans+R.ek.yans+R.eski.yans),kalan:r2(R.aidat.kalan+R.ek.kalan+R.eski.kalan)};return R}
-function gecikmeYansit(n){const R=gecikmeHesap(n),o=S.gecikme.oran;let t=0;["aidat","ek","eski"].forEach(tur=>{const k=R[tur].kalan;if(k>=0.01){t+=k;
+function gecikmeYansit(n){if(S.gecikme.oto){const b=balance(n);delete S.gecikme.muaf[n];gecikmeOtoDaire(n);return r2(balance(n)-b)}const R=gecikmeHesap(n),o=S.gecikme.oran;let t=0;["aidat","ek","eski"].forEach(tur=>{const k=R[tur].kalan;if(k>=0.01){t+=k;
   S.rows[n].push({id:rnd(6),d:today(),k:"Gecikme bedeli",tur,a:`${GTUR[tur]} gecikme tazminatı (aylık %${String(o).replace(".",",")}) · ${dd(today())} itibarıyla`,t:k,o:0,gz:1})}});return r2(t)}
-function gecikmeKaldir(n){const g=(S.rows[n]||[]).filter(x=>x.gz);if(!g.length)return 0;copAt("gecikme",g,{n});S.rows[n]=S.rows[n].filter(x=>!x.gz);return r2(g.reduce((s,x)=>s+(+x.t||0),0))}
+function gecikmeKaldir(n){const g=(S.rows[n]||[]).filter(x=>x.gz);if(S.gecikme.oto)S.gecikme.muaf[n]=1;if(!g.length)return 0;copAt("gecikme",g,{n});S.rows[n]=S.rows[n].filter(x=>!x.gz);return r2(g.reduce((s,x)=>s+(+x.t||0),0))}
+/* Otomatik: her dairede tür başına tek "Gecikme bedeli" satırı, her gün baştan hesaplanan tutara eşitlenir (faize faiz yok, yalnız asıl borç, en çok aylık %5). Yönetimin "Kaldır" dediği daire muaf kalır. */
+function gecikmeOtoDaire(n,son){const G=S.gecikme;son=son||today();let ch=false;const elle=(S.rows[n]||[]).filter(x=>x.gz&&!x.gzo);
+  if(G.muaf[n]){const o=S.rows[n].filter(x=>x.gzo);if(o.length){S.rows[n]=S.rows[n].filter(x=>!x.gzo);ch=true}return ch}
+  const R=gecikmeHesap(n,son);["aidat","ek","eski"].forEach(tur=>{const el=r2(elle.filter(x=>rowTur(x)===tur).reduce((s,x)=>s+(+x.t||0),0)),t=G.turler[tur]?Math.max(0,r2(R[tur].faiz-el)):0,
+    i=S.rows[n].findIndex(x=>x.gzo&&rowTur(x)===tur);
+    if(t<0.01){if(i>=0){S.rows[n].splice(i,1);ch=true}return}
+    const a=`${GTUR[tur]} gecikme tazminatı (KMK md. 20, aylık %${String(G.oran).replace(".",",")}, günlük) · ${dd(son)} itibarıyla`;
+    if(i<0){S.rows[n].push({id:rnd(6),d:son,k:"Gecikme bedeli",tur,a,t,o:0,gz:1,gzo:1});ch=true}
+    else{const y=S.rows[n][i];if(Math.abs((+y.t||0)-t)>0.004||y.d!==son){y.t=t;y.d=son;y.a=a;ch=true}}});return ch}
+function gecikmeOto(zorla){hesapPrep();const G=S.gecikme;if(!G.oto)return false;const d=today();if(!zorla&&G.son===d)return false;let ch=false;
+  for(let n=1;n<=N;n++)if(gecikmeOtoDaire(n,d))ch=true;if(G.son!==d){G.son=d;ch=true}return ch}
 let gkAcik=false,gkSec={};
 function gecikmeEkle(){const b=$("aBody");if(!b||!$("aac"))return;hesapPrep();const G=S.gecikme;
   /* tahakkuk formuna son ödeme tarihi, ödeme formuna ödeme yeri */
   const p=$("aac").closest("div");if(p&&!$("aso")){const d=document.createElement("div");d.innerHTML=`<label for="aso">Son ödeme tarihi</label><input type="text" id="aso" placeholder="boş: ${G.gun>0?"ayın "+G.gun+"'i":"ay sonu"}">`;p.after(d)}
   const pd=$("pd")&&$("pd").closest("div");if(pd&&!$("ph")){const d=document.createElement("div");d.innerHTML=`<label for="ph">Ödeme yeri</label><select id="ph">${hesapOpts("banka")}</select>`;pd.after(d)}
-  const L=[];for(let n=1;n<=N;n++){const R=gecikmeHesap(n);if(R.top.kalan>=0.01||R.top.yans>=0.01)L.push({n,R})}L.sort((a,b)=>b.R.top.kalan-a.R.top.kalan);
+  const L=[];for(let n=1;n<=N;n++){const R=gecikmeHesap(n);if(R.top.kalan>=0.01||R.top.yans>=0.01||(G.oto&&G.muaf[n]))L.push({n,R})}L.sort((a,b)=>b.R.top.kalan-a.R.top.kalan);
   const topK=r2(L.reduce((s,x)=>s+x.R.top.kalan,0)),topY=r2(L.reduce((s,x)=>s+x.R.top.yans,0));
   const box=document.createElement("div");box.className="edit";box.style.marginTop="18px";
   box.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Gecikme bedeli</h3><button class="ghost sm" id="gkAyar">${gkAcik?"Ayarları kapat":"Ayarlar"}</button></div>
-    <p class="hint" style="margin:0">Son ödeme tarihi geçen borca aylık %${String(G.oran).replace(".",",")} (günlük hesap) gecikme tazminatı hesaplanır, yalnız asıl borca işler (faize faiz yok). Hesaplanan tutar <b>kendiliğinden borca eklenmez</b>: daireye yansıtmak istediğinizi seçip "Yansıt" deyin, istediğiniz zaman "Kaldır" ile geri alın. Başlangıç: ${dd(G.bas)}.</p>
-    ${gkAcik?`<div class="grid2" style="margin-top:8px"><div><label for="gkO">Aylık oran (%)</label><input type="text" id="gkO" inputmode="decimal" value="${String(G.oran).replace(".",",")}"></div><div><label for="gkB">Hesaplama başlangıcı</label><input type="text" id="gkB" value="${dd(G.bas)}"></div>
+    <p class="hint" style="margin:0">Son ödeme tarihi geçen borca aylık %${String(G.oran).replace(".",",")} (günlük hesap) gecikme tazminatı hesaplanır, yalnız asıl borca işler (faize faiz yok). ${G.oto?`Hesaplanan tutar <b>her gün kendiliğinden borca eklenir</b> ve güncellenir. Bir daireyi muaf tutmak için "Kaldır" deyin, yeniden uygulamak için "Uygula".`:`Hesaplanan tutar <b>kendiliğinden borca eklenmez</b>: daireye yansıtmak istediğinizi seçip "Yansıt" deyin, istediğiniz zaman "Kaldır" ile geri alın.`} Son ödeme: aidat ve ısınma istendiği ayın son günü. Başlangıç: ${dd(G.bas)}.${Object.keys(G.muaf).length?` Muaf: ${Object.keys(G.muaf).map(k=>"Daire "+k).join(", ")}.`:""}</p>
+    ${gkAcik?`<div class="grid2" style="margin-top:8px"><div><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gkOto"${G.oto?" checked":""}> Otomatik uygula</label></div><div></div><div><label for="gkO">Aylık oran (%, en çok 5)</label><input type="text" id="gkO" inputmode="decimal" value="${String(G.oran).replace(".",",")}"></div><div><label for="gkB">Hesaplama başlangıcı</label><input type="text" id="gkB" value="${dd(G.bas)}"></div>
       <div><label for="gkG">Son ödeme günü (tarih girilmemiş tahakkuklar)</label><input type="number" id="gkG" min="0" max="28" value="${G.gun}"><span class="hint">0 = ayın son günü</span></div>
       <div><label>Uygulanan borçlar</label>${Object.entries(GTUR).map(([k,l])=>`<label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" data-gkt="${k}"${G.turler[k]?" checked":""}> ${esc(l)}</label>`).join("")}</div></div>
-      <div class="row"><button class="primary sm" id="gkKay">Ayarları kaydet</button><span class="hint">Kat Mülkiyeti Kanunu md. 20: aylık %5.</span></div>`:""}
+      <div class="row"><button class="primary sm" id="gkKay">Ayarları kaydet</button><span class="hint">Kat Mülkiyeti Kanunu md. 20: aylık %5, günlük hesap, faize faiz yok. Demirbaş ancak kat malikleri kurulu kararıyla alınıyorsa işaretleyin.</span></div>`:""}
     <div class="sum3"><div><small>Daire</small><b>${L.filter(x=>x.R.top.kalan>=0.01).length}</b></div><div><small>Yansıtılmamış</small><b>${tl(topK)}</b></div><div><small>Yansıtılan</small><b>${tl(topY)}</b></div></div>
     ${L.length?`<div class="row" style="gap:6px;margin:4px 0"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gkAll"> Tümünü seç</label><button class="primary sm" id="gkY">Seçilenlere yansıt</button><button class="ghost sm" id="gkK">Seçilenlerden kaldır</button></div>
     <div class="tbl"><table><thead><tr><th></th><th>Daire</th><th class="n">Faizsiz borç</th><th class="n">Yansıtılmamış gecikme</th><th class="n">Yansıtılan</th><th class="n">Faizli toplam</th><th></th></tr></thead><tbody>
     ${L.map(({n,R})=>{const bal=balance(n);return`<tr><td><input type="checkbox" data-gks="${n}"${gkSec[n]?" checked":""} aria-label="Daire ${n} seç"></td><td>Daire ${n} · ${esc((S.users[n].ad||"").split(" ").slice(-1)[0])}</td><td class="n">${tl(r2(bal-R.top.yans))}</td><td class="n">${R.top.kalan>=0.01?tl(R.top.kalan):"—"}</td><td class="n">${R.top.yans>=0.01?tl(R.top.yans):"—"}</td><td class="n"><b>${tl(r2(bal+R.top.kalan))}</b></td>
-      <td><div class="row" style="gap:4px;flex-wrap:nowrap">${R.top.kalan>=0.01?`<button class="ghost sm" data-gky="${n}">Yansıt</button>`:""}${R.top.yans>=0.01?`<button class="ghost sm" data-gkk="${n}">Kaldır</button>`:""}</div></td></tr>`}).join("")}</tbody></table></div>`:`<p class="hint" style="margin:6px 0 0">Son ödeme tarihi geçmiş borç yok.</p>`}`;
+      <td><div class="row" style="gap:4px;flex-wrap:nowrap">${R.top.kalan>=0.01||(G.oto&&G.muaf[n])?`<button class="ghost sm" data-gky="${n}">${G.oto?"Uygula":"Yansıt"}</button>`:""}${R.top.yans>=0.01?`<button class="ghost sm" data-gkk="${n}">Kaldır</button>`:""}</div></td></tr>`}).join("")}</tbody></table></div>`:`<p class="hint" style="margin:6px 0 0">Son ödeme tarihi geçmiş borç yok.</p>`}`;
   b.appendChild(box);
   $("gkAyar").onclick=()=>{gkAcik=!gkAcik;renderAdmin()};
-  if($("gkKay"))$("gkKay").onclick=()=>{const o=parseMoney($("gkO").value),bs=anyDate($("gkB").value),g=Math.max(0,Math.min(28,+$("gkG").value||0));if(isNaN(o)||o<0||o>20)return toast("Oranı kontrol edin");if(!bs)return toast("Başlangıç tarihini kontrol edin");
-    S.gecikme.oran=o;S.gecikme.bas=bs;S.gecikme.gun=g;box.querySelectorAll("[data-gkt]").forEach(c=>S.gecikme.turler[c.dataset.gkt]=c.checked);save();gkAcik=false;renderAdmin();toast("Gecikme ayarları kaydedildi")};
+  if($("gkKay"))$("gkKay").onclick=()=>{const o=parseMoney($("gkO").value),bs=anyDate($("gkB").value),g=Math.max(0,Math.min(28,+$("gkG").value||0));if(isNaN(o)||o<0)return toast("Oranı kontrol edin");if(o>GK_MAX)return toast("Kanuna göre aylık oran en çok %5 olabilir");if(!bs)return toast("Başlangıç tarihini kontrol edin");
+    S.gecikme.oran=o;S.gecikme.bas=bs;S.gecikme.gun=g;S.gecikme.oto=$("gkOto").checked;box.querySelectorAll("[data-gkt]").forEach(c=>S.gecikme.turler[c.dataset.gkt]=c.checked);if(S.gecikme.oto)gecikmeOto(true);else for(let n=1;n<=N;n++)S.rows[n]=S.rows[n].filter(x=>!x.gzo);save();gkAcik=false;renderAdmin();toast("Gecikme ayarları kaydedildi")};
   box.querySelectorAll("[data-gks]").forEach(c=>c.onchange=()=>{gkSec[c.dataset.gks]=c.checked});
   if($("gkAll"))$("gkAll").onchange=e=>box.querySelectorAll("[data-gks]").forEach(c=>{c.checked=e.target.checked;gkSec[c.dataset.gks]=c.checked});
   const onay=(x,f)=>{if(!x.dataset.sure){x.dataset.sure="1";x.textContent="Emin misiniz?";return}f()};
