@@ -1844,7 +1844,7 @@ function gecikmeOtoDaire(n,son){const G=S.gecikme;son=son||today();let ch=false;
     if(i<0){S.rows[n].push({id:rnd(6),d:son,k:"Gecikme bedeli",tur,a,t,o:0,gz:1,gzo:1});ch=true}
     else{const y=S.rows[n][i];if(Math.abs((+y.t||0)-t)>0.004||y.d!==son){y.t=t;y.d=son;y.a=a;ch=true}}});return ch}
 function gecikmeOto(zorla){hesapPrep();const G=S.gecikme;if(!G.oto)return false;const d=today();if(!zorla&&G.son===d)return false;let ch=false;
-  for(let n=1;n<=N;n++)if(gecikmeOtoDaire(n,d))ch=true;if(G.son!==d){G.son=d;ch=true}return ch}
+  for(let n=1;n<=N;n++)if(gecikmeOtoDaire(n,d))ch=true;if(S.gecikme.son!==d){S.gecikme.son=d;ch=true}return ch}
 let gkAcik=false,gkSec={};
 function gecikmeEkle(){const b=$("aBody");if(!b||!$("aac"))return;hesapPrep();const G=S.gecikme;
   /* tahakkuk formuna son ödeme tarihi, ödeme formuna ödeme yeri */
