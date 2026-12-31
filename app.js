@@ -1473,7 +1473,7 @@ function mergeInbox(v){let ch=false;
   if(ch&&who==="admin"){updBadges();showAdminStats();if(canRefresh())renderAdmin();toast("Sakinlerden yeni kayıt geldi")}return ch}
 function canRefresh(){const a=document.activeElement;return $("modal").hidden&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest("#aBody,#oBody"))}
 async function onlineReload(){const j=await api("veri");if(!j.ok)throw new Error(j.hata||"Veriler alınamadı");applyData(j);
-  if(who==="admin"){showAdminStats();updBadges();renderAdmin()}else if(who){renderOwner();izinSorBelki()}syncUI()}
+  if(who==="admin"){if(gecikmeOto())save();showAdminStats();updBadges();renderAdmin()}else if(who){renderOwner();izinSorBelki()}syncUI()}
 async function poll(){if(!SES||document.hidden||SYNC.busy||SYNC.dirty)return;
   try{const j=await api("yokla");if(!j.ok||!canRefresh())return;
     if(j.v!==SYNC.v||(SES.rol==="admin"&&j.iv!==SYNC.iv)){await onlineReload();if(SES.rol==="admin")toast("Veriler güncellendi")}}catch(e){}}
